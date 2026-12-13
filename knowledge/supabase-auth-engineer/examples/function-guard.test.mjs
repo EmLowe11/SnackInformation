@@ -1,6 +1,7 @@
 // Attack and edge cases for function-guard.mjs (based on Vera's guard-attacks
 // and Quinn's QA list). No network: a fake Supabase answers the role read
 // (/rest/v1/profiles) like RLS does, and the live session check (/auth/v1/user).
+// Tokens default to an aal2 session (TOTP 50 minutes ago): ADR 0003 §8 / Q24.
 // Run: NODE_PATH=<dir with jose> node --test function-guard.test.mjs
 //  or: NODE_PATH=<dir with jose> node function-guard.mjs
 import { test, describe } from 'node:test';
@@ -28,8 +29,8 @@ const issued = new Set();  // tokens our test "Supabase" signed: the only ones t
 async function sign(claims = {}, { key = privateKey, kid = 'key-1', alg = 'ES256', omit = [] } = {}) {
   const payload = {
     iss: ISS, aud: 'authenticated', sub: ADMIN, exp: t + 3600, iat: t - 60,
-    role: 'authenticated', aal: 'aal1', session_id: 'sess-1', is_anonymous: false,
-    amr: [{ method: 'password', timestamp: t - 120 }], ...claims,
+    role: 'authenticated', aal: 'aal2', session_id: 'sess-1', is_anonymous: false,
+    amr: [{ method: 'totp', timestamp: t - 3000 }, { method: 'password', timestamp: t - 3100 }], ...claims,
   };
   for (const k of omit) delete payload[k];
   const token = await new jose.SignJWT(payload).setProtectedHeader({ alg, typ: 'JWT', ...(kid ? { kid } : {}) }).sign(key);
@@ -37,6 +38,7 @@ async function sign(claims = {}, { key = privateKey, kid = 'key-1', alg = 'ES256
   return token;
 }
 const totpNow = (age = 60) => ({ aal: 'aal2', amr: [{ method: 'totp', timestamp: t - age }, { method: 'password', timestamp: t - 600 }] });
+const AAL1 = { aal: 'aal1', amr: [{ method: 'password', timestamp: t - 120 }] };
 const VERIFIED = [{ id: 'f-1', factor_type: 'totp', status: 'verified' }];
 
 /** Fake Supabase. RLS on the role read: rows only for the user whose own token is the Bearer. */
@@ -76,11 +78,8 @@ async function check(request, opts = {}, fake = fakeSupabase()) {
 }
 
 describe('happy paths', () => {
-  test('super_admin with no MFA factor yet, from the cookie', async () => assert.equal(await check(req(await sign())), '200'));
-  test('user on a user route', async () => assert.equal(await check(req(await sign({ sub: USER })), { need: 'user' }), '200'));
-  test('super_admin with MFA at aal2', async () => {
-    assert.equal(await check(req(await sign(totpNow(3000))), {}, fakeSupabase({ factors: { [ADMIN]: VERIFIED } })), '200');
-  });
+  test('super_admin at aal2, from the cookie', async () => assert.equal(await check(req(await sign())), '200'));
+  test('user on a user route (aal1)', async () => assert.equal(await check(req(await sign({ sub: USER, ...AAL1 })), { need: 'user' }), '200'));
 });
 
 describe('where the token may come from (N13)', () => {
@@ -208,7 +207,8 @@ describe('the role read itself', () => {
   }
 });
 
-describe('live session check on super_admin routes and Approve (S6)', () => {
+describe('live session check on Approve and Set new password (S6)', () => {
+  const approveStatus = (fake, claims = totpNow()) => sign(claims).then((tok) => check(req(tok), { stepUp: true }, fake));
   test('a signed-out (revoked) session cannot Approve', async () => {
     const fake = fakeSupabase({ factors: { [ADMIN]: VERIFIED }, revoked: ['sess-gone'] });
     const res = await makeApproveHandler({ env, jwks, fetchImpl: fake.fetchImpl, now: NOW })(req(await sign({ ...totpNow(), session_id: 'sess-gone' })));
@@ -216,34 +216,36 @@ describe('live session check on super_admin routes and Approve (S6)', () => {
     const live = fake.calls.find((c) => c.path === '/auth/v1/user');
     assert.ok(live && live.apikey === 'sb_publishable_EXAMPLE' && live.signal instanceof AbortSignal);
   });
-  test('a revoked session is refused on any super_admin route', async () => {
-    assert.equal(await check(req(await sign({ session_id: 'sess-gone' })), {}, fakeSupabase({ revoked: ['sess-gone'] })), '401 not_signed_in');
+  test('a signed-out session cannot set a new password', async () => {
+    const tok = await sign({ sub: USER, aal: 'aal1', session_id: 'sess-gone', amr: [{ method: 'otp', timestamp: t - 60 }] });
+    assert.equal(await check(req(tok), { need: 'user', reset: true }, fakeSupabase({ revoked: ['sess-gone'] })), '401 not_signed_in');
   });
   test('/auth/v1/user 500 -> 503', async () => {
-    assert.equal(await check(req(await sign()), {}, fakeSupabase({ user: () => new Response('{}', { status: 500 }) })), '503 auth_unavailable');
+    assert.equal(await approveStatus(fakeSupabase({ user: () => new Response('{}', { status: 500 }) })), '503 auth_unavailable');
   });
   test('/auth/v1/user unreachable -> 503', async () => {
-    assert.equal(await check(req(await sign()), {}, fakeSupabase({ user: () => { throw new TypeError('fetch failed'); } })), '503 auth_unavailable');
+    assert.equal(await approveStatus(fakeSupabase({ user: () => { throw new TypeError('fetch failed'); } })), '503 auth_unavailable');
   });
   test('/auth/v1/user returns another user -> 401', async () => {
-    assert.equal(await check(req(await sign()), {}, fakeSupabase({ user: () => Response.json({ id: USER, factors: [] }) })), '401 not_signed_in');
+    assert.equal(await approveStatus(fakeSupabase({ user: () => Response.json({ id: USER, factors: [] }) })), '401 not_signed_in');
   });
-  test('plain user routes skip the live check (no extra call)', async () => {
+  test('other routes skip the live check (no extra call per request)', async () => {
     const fake = fakeSupabase();
-    assert.equal(await check(req(await sign({ sub: USER })), { need: 'user' }, fake), '200');
+    assert.equal(await check(req(await sign()), {}, fake), '200');
+    assert.equal(await check(req(await sign({ sub: USER, ...AAL1 })), { need: 'user' }, fake), '200');
     assert.ok(!fake.calls.some((c) => c.path === '/auth/v1/user'));
   });
 });
 
-describe('MFA on every super_admin route once a factor exists (S10, ASSUMPTION Q24)', () => {
-  const withFactor = (f = VERIFIED) => fakeSupabase({ factors: { [ADMIN]: f, [USER]: VERIFIED } });
-  test('verified factor + aal1 -> 403 step_up_required', async () => assert.equal(await check(req(await sign()), {}, withFactor()), '403 step_up_required'));
-  test('verified factor + aal2 (old TOTP is fine outside Approve) -> 200', async () => assert.equal(await check(req(await sign(totpNow(3000))), {}, withFactor()), '200'));
-  test('only an unverified factor + aal1 -> 200', async () => {
-    assert.equal(await check(req(await sign()), {}, withFactor([{ id: 'f-2', factor_type: 'totp', status: 'unverified' }])), '200');
+describe('aal2 on every super_admin route (S10, ADR 0003 §8, ASSUMPTION Q24)', () => {
+  test('super_admin at aal1 -> 403 step_up_required', async () => assert.equal(await check(req(await sign(AAL1))), '403 step_up_required'));
+  test('super_admin with no aal claim -> 403', async () => assert.equal(await check(req(await sign({}, { omit: ['aal'] }))), '403 step_up_required'));
+  test('super_admin at aal2 with an old TOTP (outside Approve) -> 200', async () => assert.equal(await check(req(await sign(totpNow(3000)))), '200'));
+  test('super_admin at aal1 can still reach user routes (/api/me, the MFA prompt)', async () => {
+    assert.equal(await check(req(await sign(AAL1)), { need: 'user' }), '200');
   });
-  test('a plain user with a factor at aal1 on a user route -> 200', async () => {
-    assert.equal(await check(req(await sign({ sub: USER })), { need: 'user' }, withFactor()), '200');
+  test('the role check comes first: a user at aal1 on a super_admin route -> 403 no_access', async () => {
+    assert.equal(await check(req(await sign({ sub: USER, ...AAL1 }))), '403 no_access');
   });
 });
 
@@ -251,7 +253,7 @@ describe('Approve step-up (TOTP within 5 minutes)', () => {
   const approve = async (claims, fake = fakeSupabase({ factors: { [ADMIN]: VERIFIED } })) =>
     (await makeApproveHandler({ env, jwks, fetchImpl: fake.fetchImpl, now: NOW })(req(await sign(claims)))).status;
   test('fresh TOTP -> 200', async () => assert.equal(await approve(totpNow(60)), 200));
-  test('aal1 -> 403', async () => assert.equal(await approve({}, fakeSupabase()), 403));
+  test('aal1 -> 403', async () => assert.equal(await approve(AAL1, fakeSupabase()), 403));
   test('stale TOTP (15 min) -> 403', async () => assert.equal(await approve(totpNow(900)), 403));
   test('aal2 but no totp in amr -> 403', async () => assert.equal(await approve({ aal: 'aal2', amr: [{ method: 'password', timestamp: t - 30 }] }), 403));
   test('TOTP timestamp in the future -> 403', async () => assert.equal(await approve(totpNow(-120)), 403));
@@ -264,7 +266,7 @@ describe('Approve step-up (TOTP within 5 minutes)', () => {
 });
 
 describe('Set new password after a recovery link (N14)', () => {
-  const reset = async (claims, factors = {}) => check(req(await sign({ sub: USER, ...claims })), { need: 'user', reset: true }, fakeSupabase({ factors }));
+  const reset = async (claims, factors = {}) => check(req(await sign({ sub: USER, aal: 'aal1', ...claims })), { need: 'user', reset: true }, fakeSupabase({ factors }));
   test('newest sign-in is a fresh email link (otp) -> 200', async () => assert.equal(await reset({ amr: [{ method: 'otp', timestamp: t - 60 }, { method: 'password', timestamp: t - 9000 }] }), '200'));
   test('newest sign-in is a password -> 403', async () => assert.equal(await reset({ amr: [{ method: 'password', timestamp: t - 60 }, { method: 'otp', timestamp: t - 120 }] }), '403 reauth_required'));
   test('Google sign-in -> 403', async () => assert.equal(await reset({ amr: [{ method: 'oauth', timestamp: t - 60 }] }), '403 reauth_required'));

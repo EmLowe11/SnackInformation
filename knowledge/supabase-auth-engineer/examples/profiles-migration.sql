@@ -106,7 +106,8 @@ create trigger protect_profile_role
 --  3. Copy that user's UID from the Users list.
 --  4. Put the UID in PROMOTE below, run it here, and check it says 1 row.
 --     0 rows means a wrong UID: stop and check. Never promote by email.
---  5. Run CHECK: it must list exactly one row, with your UID.
+--  5. Run CHECK: it must list exactly one row, with your UID. Run ONE ACCOUNT
+--     with your email: it must say 1 (no second account with your address).
 --  6. Sign in to the app and set up the authenticator app (TOTP) at once.
 --     Then in Authentication > Multi-Factor, turn TOTP enrollment off and
 --     keep verification on, so nobody else can add a factor.
@@ -118,5 +119,7 @@ create trigger protect_profile_role
 --   update public.profiles set role = 'super_admin' where id = '<owner-user-id>';
 -- CHECK (exactly one row, your UID):
 --   select id, role from public.profiles where role = 'super_admin';
+-- ONE ACCOUNT (must return 1):
+--   select count(*) as accounts from auth.users where lower(email) = lower('<owner email>');
 -- DEMOTE (same way, check 1 row):
 --   update public.profiles set role = 'user' where id = '<user-id>';

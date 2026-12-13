@@ -34,4 +34,8 @@ Sources (fetched 2026-12-13):
 
 ## Sign-out reminder
 `signOut()` defaults to **global** (all devices). The access token keeps
-working until it expires, whatever the scope.
+working until it expires, whatever the scope. Our guard closes that gap for
+**Approve** and **Set new password**: they ask `GET /auth/v1/user`, which fails
+once the session is signed out (`jwts-signing-keys-getclaims.md`). Elsewhere
+a signed-out token works until `exp` (at most 1 hour); for `super_admin`
+routes it must also be `aal2`.

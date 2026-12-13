@@ -34,8 +34,46 @@ Sources (fetched 2026-12-13):
   update policy needs `with check` too.
 
 ## Our version
-`examples/profiles-migration.sql`: role column with a check constraint,
-default `user`, trigger in a non-exposed `private` schema, select-own policy,
-**no** insert or delete for clients, update only of `display_name` (column
-privilege), plus a guard trigger that refuses role changes from `anon` or
-`authenticated`. Proven in `examples/profiles-rls.test.mjs`.
+`examples/profiles-migration.sql`, proven in `examples/profiles-rls.test.mjs`
+(22 tests). The test mock copies Supabase's set-up: default privileges that
+grant every new `public` table to the API roles (so the revoke-all line is
+load-bearing and tested), and API calls made the way PostgREST makes them
+(session user `authenticator`, then `set local role authenticated`).
+- Role column with a check constraint, default `user`; sign-up trigger in the
+  non-exposed `private` schema; select-own policy; **no** insert or delete for
+  clients; update only of `display_name` (column privilege).
+- `display_name`: at most 80 characters, and no control characters (C0, DEL,
+  C1) or bidi and direction marks (U+061C, U+200E/F, U+2028/9, U+202A to
+  U+202E, U+2066 to U+2069), so a name can't reorder or hide text where it shows.
+- **Role guard trigger** (second wall): a role may be set or changed only when
+  `session_user` **and** `current_user` are both `postgres` or `supabase_admin`.
+  Why both: inside a `security definer` function owned by `postgres`,
+  `current_user` is `postgres` even when the call came over the Data API, so a
+  `current_user` check alone lets any future definer RPC change roles (Vera,
+  S5). Over the API the connection's `session_user` is `authenticator`
+  (PostgREST) or `supabase_auth_admin` (Auth), never `postgres`.
+  ASSUMPTION: the SQL editor connects as `postgres`, or as `supabase_admin` and
+  then sets role `postgres`; both are tested. Confirm once on the real project
+  by running the PROMOTE line (it fails with "role can only be changed by the
+  owner in SQL" if not).
+
+## Granting super_admin (owner, once, before sign-ups are public)
+Steps are also in the migration's comment block, and the test runs those exact lines.
+1. **Authentication → Users.** If a user with the owner's email is already
+   there and the owner didn't make it, delete it. (Someone could have
+   registered the address first. ASSUMPTION, not in the saved pages: Supabase
+   may link a later Google sign-in with the same email to that account, and the
+   stranger's password would still work. Check the identity-linking page before launch.)
+2. **Add user → Create new user**: owner's email, a long unique password,
+   **Auto Confirm User** ticked.
+3. Copy the user's **UID** from the Users list.
+4. SQL editor: `update public.profiles set role = 'super_admin' where id = '<owner-user-id>';`
+   and check it says **1 row**. Promote **by ID, never by email**. The line
+   run unedited fails (the placeholder isn't a UUID).
+5. Check: `select id, role from public.profiles where role = 'super_admin';` lists exactly one row.
+6. Sign in to the app and **enroll TOTP at once**, then turn TOTP **enrollment
+   off** in Authentication → Multi-Factor (keep verification on), so nobody
+   holding the password can add their own factor (see `mfa.md`).
+- If the owner signed up through the app instead of step 2: first reset the
+  password (Forgot password) and use **Sign out everywhere**, then steps 3 to 6.
+- Demote the same way with `role = 'user'`; it takes effect on the next request.

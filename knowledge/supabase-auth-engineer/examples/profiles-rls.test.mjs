@@ -245,6 +245,8 @@ test('the owner runs PROMOTE in the SQL editor: 1 row, CHECK lists only them, th
   assert.equal(p.affectedRows, 1);
   const check = await db.query(ownerStatement('CHECK'));
   assert.deepEqual(check.rows, [{ id: A, role: 'super_admin' }]);
+  const one = await db.query(ownerStatement('ONE ACCOUNT').replace('<owner email>', 'A@Example.com'));
+  assert.equal(Number(one.rows[0].accounts), 1);
   const r = await asUser(A, `select role from public.profiles where id = $1`, [A]);
   assert.equal(r.rows[0].role, 'super_admin');
   const b = await asUser(B, `select role from public.profiles`);

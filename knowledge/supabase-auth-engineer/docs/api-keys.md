@@ -27,3 +27,9 @@ Source: https://supabase.com/docs/guides/getting-started/api-keys (fetched 2026-
 - The owner's admin work (making someone `super_admin`) happens in the Supabase
   dashboard SQL editor, not through the app.
 - Placeholder for docs and tests: `sb_publishable_EXAMPLE`. Never paste a real key.
+- **The guard refuses to start** (`readAuthEnv`, call it at module load) if
+  `SUPABASE_PUBLISHABLE_KEY` isn't `sb_publishable_...`, or if **any** env var
+  has a value starting `sb_secret_`, a legacy JWT value (`eyJ...`) whose payload
+  `role` is `service_role`, or a name matching `/(SUPABASE|SB)_.*(SECRET|SERVICE|ADMIN)/i`
+  (S7). The error names the variable, never its value. The name rule is broad
+  on purpose (a false alarm stops a deploy; a missed key would bypass RLS).

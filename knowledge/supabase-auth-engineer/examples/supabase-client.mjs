@@ -54,3 +54,29 @@ export function clearSessionCookies(cookies) {
   cookies.delete({ name: COOKIES.access, path: '/' });
   cookies.delete({ name: COOKIES.refresh.name, path: COOKIES.refresh.path });
 }
+
+// /api/auth/confirm: only the two link types we send, and a fixed landing page
+// per type. The request's own `next` is never used (no open redirect).
+// ASSUMPTION: token hashes are URL-safe text; Supabase checks the value itself.
+const CONFIRM_NEXT = { email: '/', recovery: '/reset-password' };
+export function parseConfirmLink(url) {
+  const u = new URL(url);
+  const type = u.searchParams.get('type');
+  const tokenHash = u.searchParams.get('token_hash');
+  if (!Object.hasOwn(CONFIRM_NEXT, type)) return null;
+  if (!tokenHash || !/^[A-Za-z0-9_-]{8,256}$/.test(tokenHash)) return null;
+  return { type, token_hash: tokenHash, next: CONFIRM_NEXT[type] };
+}
+
+/**
+ * Sign-up and forgot password: answer no sooner than `minMs`, whatever happened,
+ * so response time doesn't reveal whether an account exists. Never throws; the
+ * route always answers "Check your email".
+ */
+export async function answerNoSoonerThan(minMs, work) {
+  const floor = new Promise((r) => setTimeout(r, minMs));
+  let outcome;
+  try { outcome = { ok: true, value: await work() }; } catch { outcome = { ok: false }; }
+  await floor;
+  return outcome;
+}

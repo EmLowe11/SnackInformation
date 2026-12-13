@@ -1,7 +1,7 @@
 // Guard for every Netlify Function (ADR 0003): verify the Supabase access token,
 // read the app role from profiles AS THAT USER (publishable key + user JWT, so
-// RLS applies), check the live session and MFA for super_admin routes, and
-// answer 401 / 403 / 503 before any work is done.
+// RLS applies), require aal2 on super_admin routes, check the live session for
+// Approve and Set new password, and answer 401 / 403 / 503 before any work.
 // Run: NODE_PATH=<dir with jose> node function-guard.mjs   (no network: JWKS and fetch are mocked)
 import { need } from './_deps.mjs';
 
@@ -13,6 +13,7 @@ const CLOCK_TOLERANCE_S = 30;
 const STEP_UP_MAX_AGE_S = 300;    // Approve: TOTP no older than 5 minutes
 const RESET_MAX_AGE_S = 600;      // Set new password: recovery link used in the last 10 minutes
 const RESET_METHODS = new Set(['otp']); // ASSUMPTION: a recovery link signs in as `otp` (mfa.md). Check on the preview project.
+const REQUIRE_AAL2_FOR_SUPER_ADMIN = true; // Q24 working default. If the owner says no, only Approve keeps the step-up.
 
 // Split so client-key-check's static secret scan doesn't match this file.
 const SECRET_KEY_PREFIX = ['sb', 'secret', ''].join('_');
@@ -36,7 +37,7 @@ function jwtRoleClaim(value) {
 /**
  * Call once at module load, so a function with a bad config refuses to start.
  * Only the project URL and a publishable key are allowed. Refuses any env var
- * that holds a Supabase secret key (`sb_secret_...`), a legacy JWT key whose
+ * that holds a Supabase secret key (prefix `sb_` + `secret_`), a legacy JWT key whose
  * role is the privileged one, or whose NAME looks like one. Never echoes a value.
  */
 export function readAuthEnv(env) {
@@ -103,7 +104,7 @@ const ageOk = (ts, nowS, maxAge) => Number.isInteger(ts) && nowS - ts <= maxAge 
  * opts: {
  *   env, jwks (default: remote JWKS), fetchImpl = fetch, now = new Date(),
  *   need: 'user' | 'super_admin' (default super_admin),
- *   stepUp: Approve (aal2 + TOTP within 5 min),
+ *   stepUp: Approve (aal2 + TOTP within 5 min + live session check),
  *   reset: Set new password (fresh recovery-link sign-in, aal2 if the user has MFA),
  *   source: 'cookie' (default) | 'bearer' (background functions only)
  * }
@@ -152,16 +153,21 @@ export async function guard(req, {
 
   const nowS = Math.floor(now.getTime() / 1000);
   const aal = claims.aal ?? 'aal1';
+
+  // ASSUMPTION (Q24, recommended yes; ADR 0003 §8): every super_admin route
+  // needs an aal2 session, with no per-request factor lookup. The owner enrolls
+  // TOTP right after promotion, so in practice this means "once enrolled".
+  // need: 'user' routes (/api/me, /api/auth/mfa/*) stay open at aal1.
+  if (REQUIRE_AAL2_FOR_SUPER_ADMIN && need === 'super_admin' && aal !== 'aal2') return json(403, 'step_up_required');
+
+  // Live check with Supabase Auth only where it matters most: Approve and
+  // Set new password. It catches a signed-out session at once and lists factors.
   let mfa = null;
-  if (need === 'super_admin' || stepUp || reset) {
+  if (stepUp || reset) {
     const live = await liveUser(cfg, token, claims.sub, fetchImpl);
     if (live instanceof Response) return live;
     mfa = (Array.isArray(live.user.factors) ? live.user.factors : []).some((f) => f?.status === 'verified');
   }
-
-  // ASSUMPTION (Q24, recommended yes): once a super_admin has a verified factor,
-  // every super_admin route needs an aal2 session, not just Approve.
-  if (need === 'super_admin' && mfa && aal !== 'aal2') return json(403, 'step_up_required');
 
   if (stepUp) {
     const totp = methodsOf(claims).find((m) => m?.method === 'totp');

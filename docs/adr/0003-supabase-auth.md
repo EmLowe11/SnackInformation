@@ -120,7 +120,7 @@ and Vera must sign off on the localStorage risk in writing.
 | `/api/auth/forgot` | POST | `resetPasswordForEmail` (`redirectTo` = `/api/auth/confirm`); always the same answer | none, Origin check, 3/60 s, constant-time padding |
 | `/api/auth/confirm` | GET | Checks `type` is `email` or `recovery` and `token_hash` has the expected shape, then returns a small no-script HTML page with a **Continue** button (a form that POSTs the same values). Does **not** use the token | none |
 | `/api/auth/confirm` | POST | `verifyOtp({ token_hash, type })` for `email` and `recovery` only, sets cookies, 303 to an **allow-listed** relative `next` (`/`, `/reset-password`). Expired, used or bad hash → one generic error page | none (the token hash is the proof), Origin check |
-| `/api/auth/reset` | POST | `updateUser({ password })` after a recovery sign-in | signed in; the **newest** `amr` entry is the email-link method and under 10 minutes old (ASSUMPTION: the method is `otp`; Nora confirms `otp` or `recovery` on the preview project); if the account has a verified factor, also `aal2` |
+| `/api/auth/reset` | POST | `updateUser({ password })` after a recovery sign-in | signed in; the newest sign-in (ignoring a TOTP step right after it) is the email-link method and under 10 minutes old, else 403 `reauth_required` (ASSUMPTION: the method is `otp`; Nora confirms `otp` or `recovery` on the preview project); if the account has a verified factor, also `aal2` |
 | `/api/auth/google` | GET | `signInWithOAuth({ provider: 'google', options: { redirectTo: '/api/auth/callback', skipBrowserRedirect: true } })`, stores the verifier cookie, 302 to Supabase | none, 10/60 s |
 | `/api/auth/callback` | GET | `exchangeCodeForSession(code)` with the verifier cookie, sets cookies, 302 to `/` | none (PKCE verifier is the proof) |
 | `/api/auth/refresh` | POST | `refreshSession` with the refresh cookie, new cookies. Expired, revoked or reused refresh token → **401** and both cookies cleared | refresh cookie, Origin check |
@@ -172,7 +172,7 @@ Before any work, each function (except the public auth routes above):
 Background functions get the user's access token forwarded by the sync
 function that queued them, plus `x-internal-secret`, and run the same guard
 (ADR 0002). There are no scheduled functions (D5: manual searches only), so
-every function has a user to check. Proven in `knowledge/supabase-auth-engineer/examples/function-guard.mjs`
+every function has a user to check. Proven in `knowledge/supabase-auth-engineer/examples/function-guard.test.mjs` (79 cases)
 (request cases plus config checks, including expired, wrong issuer, wrong audience, another key, `alg: none` and HS256).
 
 ### 6. Roles and the `profiles` table
@@ -180,7 +180,7 @@ every function has a user to check. Proven in `knowledge/supabase-auth-engineer/
   trigger creates the row with the default role and **never reads metadata**.
 - RLS: select own row only; no insert or delete for clients; update only of
   `display_name` (column privilege); a guard trigger refuses any role change
-  unless `current_user` is `postgres`. Proven in `knowledge/supabase-auth-engineer/examples/profiles-rls.test.mjs`.
+  unless both `session_user` and `current_user` are `postgres` or `supabase_admin` (so a security definer function called over the API can't change a role). Proven in `knowledge/supabase-auth-engineer/examples/profiles-rls.test.mjs`.
 - `display_name` is user-written text (Vera N16): check constraints in the
   migration limit it to 80 characters and reject control characters (C0, DEL,
   C1) and bidi or direction marks (U+061C, U+200E, U+200F, U+2028, U+2029,
@@ -203,7 +203,7 @@ attacker's login a `super_admin`.
    **strong new password** and auto-confirm on. If the email already exists,
    the owner **deletes that user first**: they never made it.
 3. Promote **by ID**, never by email:
-   `update public.profiles set role = 'super_admin' where id = '<owner user uuid>';`
+   `update public.profiles set role = 'super_admin' where id = '<owner-user-id>';` (the CHECK, ONE ACCOUNT and DEMOTE statements are also in the migration file and are run from there)
    It must say 1 row changed. Then
    `select count(*) from auth.users where lower(email) = lower('<owner email>');`
    must return 1, and
