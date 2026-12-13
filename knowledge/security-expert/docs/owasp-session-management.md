@@ -29,8 +29,29 @@ Source: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_
 
 ## For Snack Deal Finder
 
-One owner login. `__Host-sdf_session` cookie, `Secure; HttpOnly;
-SameSite=Strict; Path=/`. Store only the SHA-256 of the verifier in Netlify
-Blobs (strong consistency). Idle 1 hour, absolute 24 hours (`ASSUMPTION:`
-until the owner decides). Netlify ignores `Set-Cookie` in `_headers`, so
-cookies are set by the login function's response.
+Since ADR 0003 (`docs/adr/0003-supabase-auth.md` §3) **Supabase issues the
+sessions**; we do not mint or store our own session IDs, and there is no
+`sessions` store in Blobs. Netlify Functions hold the Supabase session in
+cookies, so page scripts never see a token. Netlify ignores `Set-Cookie` in
+`_headers`, so the auth functions set the cookies in their responses.
+
+| Cookie | Holds | Attributes |
+|---|---|---|
+| `__Host-sb-access` | access token (JWT, 1 hour) | `Secure; HttpOnly; SameSite=Lax; Path=/`, `Max-Age` = `expires_in` |
+| `__Secure-sb-refresh` | refresh token (single-use, reuse detection on) | `Secure; HttpOnly; SameSite=Strict; Path=/api/auth`, 30 days (`ASSUMPTION:`) |
+| `__Secure-sb-pkce` | PKCE code verifier during Google login | `Secure; HttpOnly; SameSite=Lax; Path=/api/auth`, 600 s |
+
+- The access cookie is `Lax`, not `Strict`, so the first page load after the
+  Google redirect is signed in. That makes it ride along on cross-site
+  top-level GETs, so **GET never changes state** and every state-changing
+  request has an Origin / Fetch Metadata check (`owasp-csrf.md`).
+- The refresh cookie is limited to `/api/auth` and is `Strict`: it is sent
+  only to the refresh and logout routes.
+- Tokens never go in `localStorage`, `sessionStorage`, URLs or logs.
+- Supabase renews the refresh token on every refresh (fixation) and detects
+  reuse. "Sign out everywhere" uses `signOut({ scope: 'global' })`.
+- Timeouts: the access token lasts 1 hour and can't be revoked before `exp`,
+  so the guard reads `profiles.role` on every request (demotion is immediate)
+  and Approve needs a live `getUser()` plus MFA within 5 minutes.
+- `examples/session-token.mjs` (own id + verifier sessions, hashed in Blobs)
+  is kept only to show the OWASP pattern. It is not used by the app.

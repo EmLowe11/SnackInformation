@@ -33,5 +33,6 @@ Jade reads **everything in this folder before answering**. Put documents here th
 - `handoff-protocol.md`: report shape every specialist uses
 - `docs/ftc-can-spam-compliance-guide.md`: notes from the FTC's official CAN-SPAM guide (B2B covered, $53,088 per email, the 7 requirements, primary purpose)
 - `examples/host-outreach-email.md`: a compliant first email to a possible host
+- `2026-12-13-approved-app-wording.md`: the owner-approved headline, description and profit alerts (A18), and where the full strings list lives (`docs/09-copy-strings.md`, including login wording)
 - `examples/app-alert-and-empty-state-copy.md`: app wording for alerts, leads, empty and offline states
 - `examples/check-outreach-email.mjs`: pre-send check for missing CAN-SPAM parts (`node check-outreach-email.mjs`)

@@ -82,6 +82,11 @@ the Royal Replenish brand files.
   (never cache Agent Console or approval responses). Deal lists: network
   first, fall back to the last cached copy with a visible "offline — data
   from <time>" banner.
+- Cache only an allow-list of read routes, and only a 200 that is not
+  `no-store`. **Never** cache `/api/auth/*` or `/api/me`. Empty the data cache
+  on logout (page message plus the logout POST), on login, and on any 401, so a
+  second person on the same phone never sees the first person's data offline.
+  Worked example and test: `knowledge/pwa-mobile-expert/examples/`.
 - Netlify: serve `sw.js` and the manifest with `Cache-Control: no-cache` (via
   `_headers` or `netlify.toml`) so updates are picked up.
 

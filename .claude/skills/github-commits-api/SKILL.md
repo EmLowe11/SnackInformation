@@ -14,7 +14,7 @@ user-invocable: false
   4. `POST /git/commits` with message, tree and `parents: [head]`.
   5. `PATCH /git/refs/heads/{branch}` with `force: false`.
 - The single-file contents API (`PUT /contents/{path}`) needs the file's current `sha`, and calls must be **serial**. Prefer the Git Data API.
-- **Only after the owner clicks Approve** (with step-up auth). Recheck the path allow-list on the server right before committing.
+- **Only after the owner clicks Approve** (as a `super_admin`, with MFA step-up, ADR 0003). Recheck the path allow-list on the server right before committing.
 - The commit message names the agent and proposal ID. The push to `main` triggers the Netlify deploy.
 - Headers: `Authorization: Bearer`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version`. Handle 409 and 422 as "stale, re-propose".
 

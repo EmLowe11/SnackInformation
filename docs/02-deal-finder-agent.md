@@ -47,13 +47,16 @@ breaking Netlify's function time limits.
 | Buffered request/response payload | 6 MB |
 
 A multi-store deal search (5–15 searches plus reasoning) can exceed 60 s.
-**Run deal searches in a background function and store the result in
-Netlify Blobs; the page polls for it.**
+**Run deal searches in background functions, one per product, with
+checkpoints in Netlify Blobs; the page polls for results**
+([adr/0002-deal-search-fan-out.md](adr/0002-deal-search-fan-out.md)). Only a
+`super_admin` may start a paid search ([adr/0003-supabase-auth.md](adr/0003-supabase-auth.md), Q21).
 
 ## Recommended request shape
 
-Model: `claude-opus-5-5` (current default). Its `effort` defaults to
-`medium`; set it explicitly (`low` for routine sweeps, `medium` for normal
+Model: the deal-finder agent's alias from its frontmatter (`sonnet`), mapped
+to a model ID in server code only (no model IDs in docs). Set `effort`
+explicitly (`low` for routine sweeps, `medium` for normal
 searches). Thinking cannot be disabled on this model; leave `thinking`
 unset. For refusals, Anthropic recommends the server-side fallback
 (`fallbacks: "default"` with beta `server-side-fallback-2026-07-01`) and
@@ -93,21 +96,21 @@ different capitalization, so compare case-insensitively.
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["product_name", "brand", "store", "url", "sale_price",
-                     "regular_price", "units_per_pack", "unit_size",
-                     "fulfillment", "shipping_cost", "membership_required",
+        "required": ["product_name", "brand", "store", "url", "sale_price_cents",
+                     "regular_price_cents", "units_per_pack", "unit_size",
+                     "fulfillment", "shipping_cost_cents", "membership_required",
                      "membership_name", "deal_ends", "evidence"],
         "properties": {
           "product_name": { "type": "string" },
           "brand": { "type": "string" },
           "store": { "type": "string", "enum": ["Sams Club", "Costco", "BJs", "Walmart", "Amazon", "Target", "Publix", "Vistar", "Other"] },
           "url": { "type": "string", "format": "uri" },
-          "sale_price": { "type": ["number", "null"] },
-          "regular_price": { "type": ["number", "null"] },
+          "sale_price_cents": { "type": ["integer", "null"] },
+          "regular_price_cents": { "type": ["integer", "null"] },
           "units_per_pack": { "type": ["integer", "null"] },
           "unit_size": { "type": "string" },
           "fulfillment": { "type": "string", "enum": ["pickup", "shipping", "delivery", "in_store_only", "unknown"] },
-          "shipping_cost": { "type": ["number", "null"] },
+          "shipping_cost_cents": { "type": ["integer", "null"] },
           "membership_required": { "type": "boolean" },
           "membership_name": { "type": "string" },
           "deal_ends": { "type": "string" },
@@ -119,8 +122,31 @@ different capitalization, so compare case-insensitively.
 }
 ```
 
-Note: each `["number","null"]` counts toward the 16 union-type parameter limit
-across strict schemas in one request — this schema uses 5.
+Note: each `["integer","null"]` counts toward the 16 union-type parameter limit
+across strict schemas in one request — this schema uses 4.
+
+### One deal format (owner approved A15, 2026-12-13)
+
+The model reports **integer cents** (`$15.98` → `1598`), `null` when the page
+doesn't say, and `fulfillment: "unknown"` when it can't tell pickup from
+shipping. It never guesses. The server turns each kept deal into the one
+record format used everywhere (`prices` store, history, alerts):
+
+| Field | Type | Set by |
+|---|---|---|
+| `productName`, `brand`, `store`, `url`, `unitSize`, `dealEnds`, `evidence` | string | model, checked |
+| `salePriceCents`, `regularPriceCents` | integer cents or `null` | model, checked |
+| `unitsPerPack` | integer > 0 (otherwise dropped) | model, checked |
+| `fulfillment` | `pickup` · `shipping` · `delivery` · `in_store_only` · `unknown` | model |
+| `shippingCents` | integer cents, or `null` when unknown | model; `0` for pickup and in-store |
+| `membershipRequired`, `membershipName` | boolean, string | model. The fee is never in cost per unit (D9) |
+| `costPerUnitHc` | integer, **hundredths of a cent** (1 = $0.0001) | **server**, from `money.mjs` |
+| `costIncludesShipping` | boolean (`false` when shipping is unknown) | server |
+| `source` | `owner` · `receipt` · `agent_lead` · `import` | server (`agent_lead` here) |
+| `status` | `unconfirmed` until the owner confirms, then `confirmed` | server |
+| `checkedAt`, `pageAge` | ISO time | server, search results |
+
+Checked by `knowledge/deal-finder/examples/validate-deals.mjs`.
 
 ### Server-side post-processing (never trust the model for these)
 
@@ -143,20 +169,20 @@ before shipping.
 ```ts
 // netlify/functions/deal-search.mts
 import Anthropic from "@anthropic-ai/sdk";
-import { getStore } from "@netlify/blobs";
-import type { Config } from "@netlify/functions";
+import { openStore } from "./_lib/blobs.ts";
+import type { Config, Context } from "@netlify/functions";
 
 const client = new Anthropic(); // reads ANTHROPIC_API_KEY from the Functions env
 
-export default async (req: Request) => {
-  const { jobId, query } = await req.json();          // auth + budget checked before enqueue
-  const jobs = getStore({ name: "deal-jobs", consistency: "strong" });
+export default async (req: Request, context: Context) => {
+  const { jobId, productId } = await req.json();      // guard: internal secret + super_admin token (ADR 0002, 0003)
+  const jobs = openStore("deal-jobs", context, { consistency: "strong" });
 
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: query }];
   let response;
   for (let i = 0; i < 4; i++) {                       // cap pause_turn resumes
     response = await client.beta.messages.create({
-      model: "claude-opus-5-5",
+      model: modelFor("deal-finder"),                  // alias from frontmatter → ID in server code
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -184,10 +210,13 @@ export default async (req: Request) => {
 export const config: Config = { background: true, path: "/api/deal-search-run" };
 ```
 
-Flow: `POST /api/deal-search` (synchronous: authenticate, check rate and
-spend budget, create `jobId` with status `queued` in Blobs, invoke the
-background function) → returns `{ jobId }` → page polls
-`GET /api/deal-jobs/:id` every 3–5 s → shows results.
+Flow ([ADR 0002](adr/0002-deal-search-fan-out.md)): `POST /api/deal-search`
+(synchronous: token and `super_admin` check, rate and spend budget, create
+`jobId` with one task per product in Blobs, start one background run per
+product with the internal secret and the user's token) → returns `{ jobId }`
+→ page polls `GET /api/deal-jobs/:id` every 3–5 s → shows results product by
+product. Each background run claims its task with a conditional write and
+checkpoints after every turn, so Netlify's retries never pay twice.
 
 ### Prompt guidance (system prompt for the deal finder)
 
@@ -207,16 +236,17 @@ background function) → returns `{ jobId }` → page polls
 
 With `max_uses: 8`: searches ≤ 8 × $0.01 = $0.08; input ~20–40k tokens on
 Opus 5.5 ($4/M) ≈ $0.08–$0.16; output ~2–4k tokens ($20/M) ≈ $0.04–$0.08.
-Roughly **$0.20–$0.35 per multi-store search**. Dynamic filtering lowers
+Roughly **$0.20–$0.35 per multi-store search** on Opus; about half the token
+cost on Sonnet, which the deal-finder uses. Dynamic filtering lowers
 input tokens. Lower effort, or a cheaper model if the owner chooses one, can
 cut cost further — compare cost per *useful deal found*, not per request.
 
-## Scheduled sweeps (price history)
+## Scheduled sweeps (not used)
 
-Scheduled functions have a 30 s limit and accept no payload. Use the
-scheduled function only as a trigger: it reads the watch list and POSTs one
-job per product group to the background function (with an internal shared
-secret header), then exits. See [05-architecture.md](05-architecture.md).
+The owner chose **manual searches only** (D5), so there is no scheduled
+sweep. If that changes, a scheduled function has no user token, so it would
+need its own design and security review (ADR 0003 requires a token and role
+check in every function).
 
 ## Sources
 

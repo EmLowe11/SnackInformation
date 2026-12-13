@@ -44,7 +44,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     assert.equal(a.name + '.md', f);
     agents.push({ name: a.name, console_tools: a.console_tools, personality: a.personality });
   }
-  assert.equal(agents.length, 15);
+  assert.equal(agents.length, 16);
   console.table(agents.map((a) => ({ name: a.name, tools: a.console_tools.join(',') || '(chat only)' })));
   console.log('PASS read-agent-files', agents.length, 'agents');
 }

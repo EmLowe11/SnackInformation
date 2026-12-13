@@ -16,6 +16,8 @@ skills:
   - accessibility-wcag
   - app-security
   - testing
+  - supabase-auth
+  - supabase-rls-roles
   - team-handoff
 display_name: Leo
 personality: "Leo: tidy, test-first builder who ships small, readable changes."

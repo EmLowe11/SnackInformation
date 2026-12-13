@@ -14,6 +14,8 @@ const get = await handler(new Request(`http://localhost/api/prices/${id}`), ctx(
 assert.equal(get.status, 200);
 assert.equal((await get.json()).priceCents, 1598);
 assert.equal(get.headers.get('cache-control'), 'no-store');
+assert.equal(get.headers.get('x-content-type-options'), 'nosniff');
+assert.equal(get.headers.get('cross-origin-opener-policy'), 'same-origin');
 const bad = await handler(new Request('http://localhost/api/prices', { method: 'POST', body: JSON.stringify({ priceCents: 15.98 }) }), ctx());
 assert.equal(bad.status, 400);
 assert.equal((await handler(new Request('http://localhost/api/prices', { method: 'DELETE' }), ctx())).status, 405);

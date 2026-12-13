@@ -14,12 +14,16 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+# These rules cover static files only. Functions set nosniff and no-store in
+# code. connect-src 'self' matches ADR 0003 (cookie sessions via our functions).
+# HSTS matters most on a custom domain; add "; preload" only with the owner's OK.
 [[headers]]
   for = "/*"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; img-src 'self' https://images.openfoodfacts.org data:; connect-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     X-Content-Type-Options = "nosniff"
+    Cross-Origin-Opener-Policy = "same-origin"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
     Permissions-Policy = "geolocation=(), microphone=(), camera=()"

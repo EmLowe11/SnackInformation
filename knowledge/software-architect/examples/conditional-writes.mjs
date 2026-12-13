@@ -1,6 +1,6 @@
 // The conditional-write rules from the Netlify Blobs docs, shown with an
 // in-memory stand-in that behaves the same way (onlyIfNew / onlyIfMatch,
-// returns { modified, etag }). Swap in getStore() from @netlify/blobs in a function.
+// returns { modified, etag }). In a function, use openStore() from _lib/blobs.ts (never getStore directly; Vera B21).
 import { randomUUID } from 'node:crypto';
 
 export function memoryStore() {

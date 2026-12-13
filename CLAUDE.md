@@ -8,6 +8,9 @@ lets the owner chat with these agents and approve code changes.
 
 **Architecture (decided):** a static front end on Netlify, Netlify Functions
 for the Claude and GitHub calls, Netlify Blobs for data, and no other servers.
+The one outside service is **Supabase Auth** for login and roles (D7,
+`docs/adr/0003-supabase-auth.md`): only the project URL and publishable key,
+never a secret key.
 
 ## Read first
 
@@ -24,7 +27,7 @@ for the Claude and GitHub calls, Netlify Blobs for data, and no other servers.
 
 Names, models and personalities: `docs/agent-brains.md`.
 
-There are 15 project subagents in `.claude/agents/` and 27 shared project
+There are 16 project subagents in `.claude/agents/` and 29 shared project
 skills in `.claude/skills/`. Each agent preloads its skills through the
 `skills:` field in its frontmatter.
 
@@ -45,6 +48,7 @@ skills in `.claude/skills/`. Each agent preloads its skills through the
 | `netlify-engineer` (**Remy**) | Build, deploy, config, env vars, rollbacks |
 | `jade-vending-marketing` (**Jade**) | Owns the app's wording, brand and promotions |
 | `app-engineer` (**Leo**) | Builds the core app features |
+| `supabase-auth-engineer` (**Nora**) | Supabase Auth login, roles, RLS and the token check in every function |
 
 ## How the team works
 
@@ -68,15 +72,21 @@ skills in `.claude/skills/`. Each agent preloads its skills through the
 ## Rules for every session
 
 - Never put secrets in the repo, the front end, logs or prompts. Keys live in
-  Netlify environment variables (Functions scope).
+  Netlify environment variables (Functions scope). Supabase: only the project
+  URL and publishable key; no secret or `service_role` key exists anywhere.
+- Every Netlify Function checks the Supabase access token and the role before
+  doing anything. Only `super_admin` reaches the Agents page, chat and Approve.
 - Money is integer cents. The server does all money math.
 - Agent leads are not prices until the owner confirms them.
 - Retailer terms: no scraping of club stores or retailers. Amazon Creators API
   and Kroger API are excluded (see `docs/01-price-data-sources.md`).
 - Agent and skill files change only in reviewed Claude Code sessions (the
-  meta-agent owns them). The Console can't edit `.claude/**`,
-  `netlify/functions/**`, `netlify.toml`, `_headers`, `package.json`,
-  `.github/**` or `scripts/**`.
+  meta-agent owns them). The Console can't edit `.claude/**` and
+  `CLAUDE.md` or `CLAUDE.local.md` (nested ones too, at any depth), `knowledge/**`,
+  `netlify/functions/**`, `netlify/edge-functions/**`, `supabase/**`,
+  `netlify.toml`, `_headers`, `_redirects`, `package.json`, `.github/**`, `scripts/**`, the design docs (`docs/05`, `docs/06`, `docs/adr/**`,
+  the roster, `agent-brains`, `docs/08`), its own front end (`src/console/**`),
+  `sw.js` or any worker script. Full list and path rules: `docs/06-agent-console-and-security.md` §4.
 - `display_name`, `personality` and `console_tools` in agent frontmatter are read by the
   Agent Console. Claude Code ignores them. No agent has both `web_search` and
   `propose_change`.

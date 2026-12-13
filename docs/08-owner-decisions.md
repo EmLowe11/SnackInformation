@@ -44,14 +44,38 @@ page and removed if this page answers it.
 |---|---|---|---|
 | Q19 | Move Miles to haiku, or keep every agent's model? | DECIDED (2026-12-13) | **Every agent keeps its current model.** No change. |
 
+### Progress on approved work (2026-12-13)
+
+A14 done (ADR 0002; docs 02, 05, 06). A15 done (one deal format in doc 02,
+`validate-deals.mjs`, retailer-terms notes). A16 done (`money.mjs`: all fees,
+break-even, warnings; 34 tests). A17 done in docs, skills and the tested path
+deny list; it takes effect when the app is built. A18 done
+([09-copy-strings.md](09-copy-strings.md)). Two texts were never saved and
+were rebuilt, so they need a yes: D11's list of 11 warnings (doc 03) and the
+exact D13 profit alert.
+
+### Still open (from the Supabase Auth work, 2026-12-13)
+
+Working defaults are in [adr/0003-supabase-auth.md](adr/0003-supabase-auth.md) and labeled `ASSUMPTION:`.
+
+| # | Question | Working default and recommendation |
+|---|---|---|
+| Q20 | Where login tokens live | Netlify Functions hold the Supabase session in HttpOnly cookies, so page scripts can never read a token (ADR 0003 §3, option B). The other choice is supabase-js's default `localStorage`: less code, but a bad script could steal a long-lived refresh token. **Recommended: keep the cookies.** |
+| Q21 | Who may run paid deal searches | `super_admin` only. **Recommended: keep.** |
+| Q22 | What a plain `user` may see (registration is open) | Only a "you don't have access yet" screen; all business data and every paid action need `super_admin`. Say if staff should get a read-only role later. |
+| Q23 | MFA for Approve | The `super_admin` sets up an authenticator app; Approve asks for a code within 5 minutes. **Recommended: keep.** |
+| Q24 | Code from the authenticator app for everything, not only Approve | Once the `super_admin` has set up the authenticator app, every `super_admin` page and action (chat, business data, paid searches) needs a session that passed the app code (aal2), so a stolen or reused password alone opens nothing. Approve still asks for a fresh code within 5 minutes. **Recommended: yes.** |
+| Q25 | Warnings list | The 11 accepted warnings were rebuilt in docs/03, plus a 12th (`free_shipping_needs_order`). Prices are stale after 14 days, and a price with no check date counts as stale. Owner to confirm. |
+| Q26 | Preview builds and function code | Previews use their own empty data stores (decided by the security review, B21). Open choice: a branch that changes `netlify/functions/**` gets no preview until security review passes (working default), or a separate Netlify site just for previews (stronger, more setup). **Recommended: the working default now, a separate preview site later.** |
+
 ## How to record an answer
 
 1. Change the row's status to **DECIDED (yyyy-mm-dd)** and replace the
    working default with the owner's answer.
 2. The orchestrator tells every agent named in "Who it blocks" and makes sure
    any assumption based on the old default is removed.
-3. Settings that hold the answer (stores, divisors, fees, budgets) are
-   updated in data or settings files, not in code.
+3. Settings that hold the answer (stores, divisors, fees) are updated in data
+   or settings files, not in code. Budgets live only in env vars (D5).
 
 ## Decisions already made
 

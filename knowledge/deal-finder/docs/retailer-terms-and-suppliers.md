@@ -24,4 +24,10 @@ the app gets prices.
    the time checked, as a **lead**.
 3. A lead becomes a price only when the owner opens the link and confirms it.
 4. Membership fees (for example Sam's Club $60 Club or $120 Plus per year, from
-   May 1, 2026) are fixed costs spread over the year's units.
+   May 1, 2026) are shown **separately**, never spread into cost per unit
+   (owner decision D9, 2026-12-13). A lead only says whether a membership is
+   needed (`membershipRequired`, `membershipName`).
+5. Every lead is stored in the one deal format (`docs/02-deal-finder-agent.md`,
+   approved A15): integer cents, `fulfillment: "unknown"` when the page doesn't
+   say, `source: "agent_lead"`, `status: "unconfirmed"`, and cost per unit in
+   hundredths of a cent, computed by the server.

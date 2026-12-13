@@ -25,8 +25,21 @@ Source: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forger
 
 ## For Snack Deal Finder
 
-Every state-changing `/api/*` function: reject if `Sec-Fetch-Site` is
-`cross-site` (or `same-site`, since we have no sibling sites); if the header
-is missing, require `Origin` to equal the site's own origin (Netlify's `URL`
-env var). Also require the session cookie (`SameSite=Strict`). See
-`examples/request-guards.mjs`.
+Design: `docs/adr/0003-supabase-auth.md` §3 and §4 (Supabase Auth, session in
+HttpOnly cookies set by Netlify Functions).
+
+- **Every state-changing `/api/*` function** (POST, PUT, PATCH, DELETE): reject
+  if `Sec-Fetch-Site` is `cross-site` (or `same-site`, since we have no sibling
+  sites); if the header is missing, require `Origin` to equal the site's own
+  origin (Netlify's `URL` env var). Then check the access token and role.
+  See `examples/request-guards.mjs`.
+- **Cookies:** the access cookie `__Host-sb-access` is `SameSite=Lax` (so the
+  first page load after the Google redirect is signed in); the refresh cookie
+  `__Secure-sb-refresh` is `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`.
+  `Lax` cookies ride along on cross-site top-level GETs, so SameSite is only
+  defense in depth: the Origin / Fetch Metadata check is the CSRF control.
+- **GET never changes app state.** Only `/api/auth/confirm` and
+  `/api/auth/callback` act on a GET, and they only sign the browser in (the
+  token hash or the PKCE verifier is the proof). The guard skips GET, so a
+  GET that changed data would bypass it.
+- Approve also needs a per-proposal nonce and MFA step-up (ADR 0003 §8).

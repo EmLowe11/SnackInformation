@@ -1,6 +1,6 @@
 # ADR 0001: Netlify Blobs stores and key design
 
-- Status: Proposed (example of our decision-record format)
+- Status: Format example. The accepted version is `docs/adr/0001-blobs-key-design.md` (its `sessions` store was removed by ADR 0003)
 - Date: 2026-12-13
 - Deciders: software-architect; reviewed by security-expert
 
