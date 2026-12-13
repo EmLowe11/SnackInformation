@@ -358,3 +358,12 @@ export function pickMachineId(settings: Settings, requested?: string | null): st
   if (settings.machines.some((m) => m.id === settings.defaultMachineId)) return settings.defaultMachineId;
   return settings.machines[0]!.id;
 }
+
+/**
+ * Settings as `money.ts` (`dealView`, `bestTrip`) wants them. The canonical `Settings`
+ * already fits (flat machines, stores with `label`, resale, trip and free-shipping fields),
+ * so this returns it as is. Kept as one named function so there is one place to adapt.
+ */
+export function moneySettings(settings: Settings): Settings {
+  return settings;
+}

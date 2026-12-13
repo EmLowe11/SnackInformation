@@ -216,7 +216,7 @@ export type Counter = "messages" | "proposals" | "dealSearches";
 /** Per-user daily quota: increments the counter if it is under `limit`. */
 export async function bumpUserCounter(kv: KV, args: { userId: string; counter: Counter; limit: number; now?: Date }): Promise<boolean> {
   const now = args.now ?? new Date();
-  return casUpdate(kv, userKey(args.userId, now), now, (rec) => {
+  return casUpdate<boolean>(kv, userKey(args.userId, now), now, (rec) => {
     if (rec[args.counter] >= args.limit) return { abort: false };
     rec[args.counter] += 1;
     return { rec, out: true };

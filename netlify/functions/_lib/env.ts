@@ -11,6 +11,16 @@ const FORBIDDEN_NAME = /(SUPABASE|SB)_.*(SECRET|SERVICE|ADMIN)/i;
 // A JWT-shaped run anywhere in a value: header.payload[.signature], base64url parts.
 const JWT_SHAPED = /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)?/g;
 const ORIGIN = /^https:\/\/[a-z0-9.-]+$/;
+const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/;
+
+/**
+ * `netlify dev` on a developer machine: all three markers, which Netlify never
+ * sets in a deployed function (same rule as upstream.ts). Only then may
+ * SUPABASE_URL be an http loopback origin (the local mock).
+ */
+function isLocalDevEnv(env: EnvLike): boolean {
+  return env.CONTEXT === 'dev' && env.NETLIFY_DEV === 'true' && env.NETLIFY_LOCAL === 'true';
+}
 
 export interface AuthEnv {
   /** Production Supabase origin (https, no trailing slash). */
@@ -67,7 +77,9 @@ export function readAuthEnv(env: EnvLike = process.env): AuthEnv {
   assertNoSupabaseSecrets(env);
   const url = env.SUPABASE_URL?.trim();
   const key = env.SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!url || !ORIGIN.test(url)) throw new Error('SUPABASE_URL must be an https origin (https://<ref>.supabase.co or a custom domain)');
+  if (!url || !(ORIGIN.test(url) || (isLocalDevEnv(env) && LOOPBACK_ORIGIN.test(url)))) {
+    throw new Error('SUPABASE_URL must be an https origin (https://<ref>.supabase.co or a custom domain)');
+  }
   if (!key || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) throw new Error('SUPABASE_PUBLISHABLE_KEY must be a publishable key (sb_publishable_...)');
   return { url, key };
 }

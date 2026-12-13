@@ -20,7 +20,7 @@ import type { Context } from '@netlify/functions';
 import { assertNoSupabaseSecrets, readAuthEnv, type EnvLike } from './env.ts';
 import { upstreamBase } from './upstream.ts';
 import { COOKIES, CookieJar, checkOrigin, problem, readCookie, readJson, setSessionCookies, withCookies } from './http.ts';
-import { authRequest, asSession, verifiedTotp, SUPABASE_TIMEOUT_MS, type FetchLike, type SupabaseTarget } from './supabase.ts';
+import { authRequest, challengeAndVerify, factorsOf, verifiedTotp, SUPABASE_TIMEOUT_MS, TOTP_CODE, type Factor, type FetchLike, type SupabaseTarget } from './supabase.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLOCK_TOLERANCE_S = 30;
@@ -28,7 +28,6 @@ const STEP_UP_MAX_AGE_S = 300;    // Approve: the TOTP Supabase just stamped mus
 const RESET_MAX_AGE_S = 600;      // Set new password: recovery link used in the last 10 minutes
 const RESET_METHODS = new Set(['otp']); // ASSUMPTION: a recovery link signs in as `otp` (mfa.md). Check on the preview project.
 const REQUIRE_AAL2_FOR_SUPER_ADMIN = true; // Q24 working default. If the owner says no, only Approve keeps the step-up.
-const TOTP_CODE = /^\d{6}$/;
 
 // jose errors that mean "this token is bad" -> 401. Anything else (JWKS down,
 // timeout, bad JWKS, a bug) -> 503: fail closed without a sign-in loop.
@@ -72,6 +71,8 @@ export interface GuardUser {
   mfa: boolean | null;
   /** From the live check only (for /api/me); null otherwise. */
   email: string | null;
+  /** All factors from the live check (verified and unverified); null without a live check. */
+  factors: Factor[] | null;
   /** The (possibly step-up renewed) access token, for forwarding to a background function. Never log it. */
   accessToken: string;
 }
@@ -162,20 +163,14 @@ async function stepUpWithCode(
   if (!factor) return problem(403, 'step_up_required');
 
   const fail = (status: number): Response => {
-    if (status === 400 || status === 422) return problem(403, 'code_invalid');
+    if (status === 400 || status === 404 || status === 422) return problem(403, 'code_invalid');
     if (status === 401 || status === 403) return unauthorized();
     if (status === 429) return problem(429, 'rate_limited');
     return unavailable();
   };
-  const fid = encodeURIComponent(factor.id);
-  const ch = await authRequest(target, `/factors/${fid}/challenge`, { method: 'POST', token, body: {}, fetchImpl });
-  const challengeId = ch.status === 200 ? (ch.data as { id?: unknown } | null)?.id : null;
-  if (ch.status !== 200) return fail(ch.status);
-  if (typeof challengeId !== 'string') return unavailable();
-  const vr = await authRequest(target, `/factors/${fid}/verify`, { method: 'POST', token, body: { challenge_id: challengeId, code }, fetchImpl });
-  if (vr.status !== 200) return fail(vr.status);
-  const session = asSession(vr.data);
-  if (!session) return unavailable();
+  const cv = await challengeAndVerify(target, token, factor.id, code, fetchImpl);
+  if ('status' in cv) return fail(cv.status);
+  const session = cv.session;
 
   // Trust nothing Supabase hands back until it passes the same checks.
   const fresh = await verifyToken(session.access_token, target.base, jwks, now);
@@ -234,12 +229,14 @@ export async function guard(req: Request, context: Context | undefined | null, o
 
   let mfa: boolean | null = null;
   let email: string | null = null;
+  let factors: Factor[] | null = null;
   const setCookies: string[] = [];
   if (stepUp || reset || live) {
     const u = await liveUser(target, token, sub, fetchImpl);
     if (u instanceof Response) return u;
     mfa = verifiedTotp(u).length > 0;
     email = typeof u.email === 'string' ? u.email : null;
+    factors = factorsOf(u);
 
     if (stepUp) {
       const up = await stepUpWithCode(req, target, token, claims, u, jwks, fetchImpl, now);
@@ -269,6 +266,7 @@ export async function guard(req: Request, context: Context | undefined | null, o
       aal: aal as 'aal1' | 'aal2',
       mfa,
       email,
+      factors,
       accessToken: token,
     },
     setCookies,

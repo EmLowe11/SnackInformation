@@ -152,3 +152,63 @@ export function factorsOf(user: unknown): Factor[] {
 }
 
 export const verifiedTotp = (user: unknown): Factor[] => factorsOf(user).filter((f) => f.factor_type === 'totp' && f.status === 'verified');
+
+/**
+ * TOTP challenge + verify in one server step (Approve step-up and
+ * /api/auth/mfa/verify). Returns the new aal2 session, or the failing status
+ * (0 = unreachable).
+ */
+export async function challengeAndVerify(
+  target: SupabaseTarget, token: string, factorId: string, code: string, fetchImpl?: FetchLike,
+): Promise<{ session: SessionLike } | { status: number }> {
+  const fid = encodeURIComponent(factorId);
+  const ch = await authRequest(target, `/factors/${fid}/challenge`, { method: 'POST', token, body: {}, fetchImpl });
+  if (ch.status !== 200) return { status: ch.status };
+  const challengeId = (ch.data as { id?: unknown } | null)?.id;
+  if (typeof challengeId !== 'string') return { status: 502 };
+  const vr = await authRequest(target, `/factors/${fid}/verify`, { method: 'POST', token, body: { challenge_id: challengeId, code }, fetchImpl });
+  if (vr.status !== 200) return { status: vr.status };
+  const session = asSession(vr.data);
+  return session ? { session } : { status: 502 };
+}
+
+// ---------------------------------------------------------------------------
+// Auth route helpers
+// ---------------------------------------------------------------------------
+
+/** ADR 0003 §9: our routes refuse shorter passwords; the dashboard has the same minimum. */
+export const PASSWORD_MIN = 12;
+/** Supabase hashes with bcrypt, which reads at most 72 bytes. */
+export const PASSWORD_MAX_BYTES = 72;
+export const TOTP_CODE = /^\d{6}$/;
+
+/** Sign-up and forgot password answer no sooner than this (S8; ASSUMPTION 1.5 s, tune on preview). Tests may lower it. */
+export const authTiming = { floorMs: 1500 };
+
+export function validEmail(v: unknown): v is string {
+  return typeof v === 'string' && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+}
+
+export function validPassword(v: unknown): v is string {
+  return typeof v === 'string' && [...v].length >= PASSWORD_MIN && Buffer.byteLength(v, 'utf8') <= PASSWORD_MAX_BYTES;
+}
+
+/** Run `work`, never throw, and answer no sooner than the floor whatever happened. */
+export async function answerNoSoonerThan<T>(minMs: number, work: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false }> {
+  const floor = new Promise((r) => setTimeout(r, minMs));
+  let outcome: { ok: true; value: T } | { ok: false };
+  try { outcome = { ok: true, value: await work() }; } catch { outcome = { ok: false }; }
+  await floor;
+  return outcome;
+}
+
+/** Status of a supabase-js AuthError (0 when it never reached Supabase). */
+export function errorStatus(err: unknown): number {
+  const s = (err as { status?: unknown } | null)?.status;
+  return typeof s === 'number' ? s : 0;
+}
+
+/** The origin this request came to (for redirectTo; the Supabase allow list is the second wall). */
+export function requestOrigin(req: Request): string {
+  return new URL(req.url).origin;
+}
