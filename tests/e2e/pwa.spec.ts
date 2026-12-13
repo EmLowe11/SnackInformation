@@ -33,4 +33,6 @@ test('How it works and Resources are linked in the header and footer', async ({ 
   const links = page.locator('main a[target="_blank"]');
   expect(await links.count()).toBeGreaterThan(10);
   await expect(page.locator('footer').getByRole('link', { name: /how it works/i })).toBeVisible();
+  await expect(page.locator('footer')).toContainText(`© ${new Date().getFullYear()} Royal Replenish`);
+  await expect(page.locator('footer')).not.toContainText('{year}');
 });

@@ -73,6 +73,7 @@
   "deal.membership_fee": "Membership {fee} a year. Not in cost per unit.",
   "deal.checked": "Checked {time}",
   "deal.checked_never": "Never checked",
+  "deal.best_today": "Best deal today",
   "deal.confirmed": "Confirmed by you",
   "deal.sample": "Sample",
   "deal.summary": "{product} at {store}. Cost per unit {unitCost}. Profit per item {profit}.",

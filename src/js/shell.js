@@ -24,5 +24,5 @@ export function renderFooter() {
     el('a', { href: '/how-it-works.html', text: t('header.how_it_works') }), ' · ',
     el('a', { href: '/resources.html', text: t('header.resources') }), ' · ',
     el('a', { href: '/agents.html', text: t('header.agents') })),
-  el('p', { class: 'small muted', text: t('footer.copy') }));
+  el('p', { class: 'small muted', text: t('footer.copy', { year: new Date().getFullYear() }) }));
 }

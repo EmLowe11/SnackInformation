@@ -144,8 +144,17 @@ function renderDealGroups(body, deals, leads, productId) {
     return;
   }
   if (productId && deals[0]?.product) body.append(el('p', { class: 'small', text: t('deals.count', { count: deals.length, product: deals[0].product.name }) }));
+  // Best deal today: per product, the first deal in the server's ranking (cost per unit,
+  // cheapest first) with a cost per unit that includes shipping. Leads are never "best".
+  const best = new Set();
+  const seen = new Set();
+  for (const d of deals) {
+    if (seen.has(d.productId) || d.status !== 'confirmed' || d.costPerUnitHc === null || !d.costIncludesShipping) continue;
+    seen.add(d.productId);
+    best.add(d);
+  }
   const ul = el('ul', { class: 'stack', 'aria-label': t('deals.title') });
-  for (const d of deals) ul.append(el('li', {}, dealCard(d)));
+  for (const d of deals) ul.append(el('li', {}, dealCard(d, { best: best.has(d) })));
   body.append(ul);
   if (leads.length) {
     body.append(el('h2', { text: t('deals.filter_possible') }), el('p', { class: 'small muted', text: t('lead.explain') }));
@@ -166,11 +175,13 @@ function shippingText(d) {
   return t('deal.shipping_amount', { amount: money(d.shippingCents) });
 }
 
-export function dealCard(d) {
+export function dealCard(d, { best = false } = {}) {
   const isLead = d.status !== 'confirmed';
   const name = d.product?.name ?? d.productName ?? '';
   const card = el('article', { class: `deal-card${isLead ? ' deal-card--lead' : ''}${d.sample ? ' deal-card--sample' : ''}`, 'data-deal': d.id ?? '', 'data-ship-known': d.costIncludesShipping ? '1' : '0' });
+  if (best) card.classList.add('deal-card--best');
   const badges = el('div', { class: 'row' },
+    best ? el('span', { class: 'badge badge--best', 'data-field': 'best', text: t('deal.best_today') }) : null,
     isLead ? el('span', { class: 'badge badge--possible', text: t('lead.badge') }) : el('span', { class: 'badge badge--confirmed', text: t('deal.confirmed') }),
     d.sample ? el('span', { class: 'badge badge--sample', text: t('deal.sample') }) : null,
     d.membership?.required ? el('span', { class: 'badge badge--member', text: d.membership.held ? t('deal.membership_held') : t('deal.membership_needed') }) : null,

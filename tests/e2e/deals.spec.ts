@@ -29,7 +29,7 @@ test.describe('deals and money math', () => {
     await expect(card.locator('[data-field="pct"]')).toHaveText('13.7% off');
     await expect(card.locator('[data-field="shipping"]')).not.toBeEmpty();
     await expect(card.locator('[data-field="units"]')).toContainText('50');
-    await expect(card.locator('[data-field="membership"]')).toContainText("Sam's Club");
+    await expect(card.locator('[data-field="membership"]')).toContainText('you have it');
     await expect(card.locator('[data-field="checked"]')).toContainText(/today/);
     await expect(card.getByText(/Sams Club/).first()).toBeVisible();
     const buy = card.getByRole('link', { name: /store page/i });
@@ -69,6 +69,10 @@ test.describe('deals and money math', () => {
     // ($20.00 + $5.00) / 50 = $0.5000, ranked after the $0.3796 Sam's Club deal.
     const cpus = page.locator('article.deal-card [data-field="cpu"]');
     await expect(cpus).toHaveText(['$0.3796', '$0.5000']);
+    // Only the cheapest per unit carries "Best deal today".
+    const cards = page.locator('article.deal-card');
+    await expect(cards.nth(0).locator('[data-field="best"]')).toHaveText('Best deal today');
+    await expect(cards.nth(1).locator('[data-field="best"]')).toHaveCount(0);
   });
 
   test('favorites hold a restock quantity and history; the trip picks a store', async ({ ownerPage: page }) => {

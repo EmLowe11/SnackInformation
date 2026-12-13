@@ -372,3 +372,8 @@ img, svg { max-width: 100%; }
 
 /* Lists of cards: no bullets (build fix) */
 ul.stack, ol.stack { list-style: none; padding-left: 0; margin: 0; }
+
+/* Best deal today: the cheapest confirmed cost per unit for a product. Word + glyph + edge, not color alone. */
+.badge--best { color: var(--price-down); font-weight: 600; }
+.badge--best::before { content: "\2605"; content: "\2605" / ""; }
+.deal-card--best { border-color: var(--price-down); border-width: 2px; }

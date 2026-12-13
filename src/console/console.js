@@ -50,7 +50,7 @@ function header() {
       el('a', { class: 'app-header__link', href: '/agents.html', 'aria-current': 'page', text: t('header.agents') })));
   clear(document.getElementById('footer')).append(el('nav', { 'aria-label': 'Footer' },
     el('a', { href: '/how-it-works.html', text: t('header.how_it_works') }), ' · ', el('a', { href: '/resources.html', text: t('header.resources') })),
-  el('p', { class: 'small muted', text: t('footer.copy') }));
+  el('p', { class: 'small muted', text: t('footer.copy', { year: new Date().getFullYear() }) }));
 }
 
 function page(title, ...kids) {
