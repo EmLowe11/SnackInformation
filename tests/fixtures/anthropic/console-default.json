@@ -1,0 +1,10 @@
+{
+  "responses": [
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "text", "text": "Hi, this is a recorded test reply from the local mock. No live model was called." }],
+      "stop_reason": "end_turn"
+    }
+  ]
+}

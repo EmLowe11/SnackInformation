@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Royal Replenish crest (placeholder)">
+  <!-- Placeholder crest (docs/08 D6): dark brown + tan. No text, so no misspelling is possible. Full-bleed square (no rounded corners) so it also works as the 180 px Apple touch icon. -->
+  <rect width="512" height="512" fill="#3b2412"/>
+  <circle cx="256" cy="256" r="224" fill="none" stroke="#c8a97e" stroke-width="8"/>
+  <!-- crown -->
+  <path d="M136 322 L120 190 L204 248 L256 156 L308 248 L392 190 L376 322 Z" fill="#c8a97e"/>
+  <rect x="136" y="338" width="240" height="32" rx="8" fill="#c8a97e"/>
+  <circle cx="120" cy="178" r="16" fill="#c8a97e"/>
+  <circle cx="256" cy="140" r="18" fill="#c8a97e"/>
+  <circle cx="392" cy="178" r="16" fill="#c8a97e"/>
+  <!-- jewels -->
+  <circle cx="256" cy="296" r="16" fill="#3b2412"/>
+  <circle cx="196" cy="304" r="10" fill="#3b2412"/>
+  <circle cx="316" cy="304" r="10" fill="#3b2412"/>
+</svg>

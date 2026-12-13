@@ -1,0 +1,30 @@
+{
+  "responses": [
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        { "type": "text", "text": "I'll propose a short note for you to review." },
+        {
+          "type": "tool_use",
+          "id": "toolu_test_propose_1",
+          "name": "propose_change",
+          "input": {
+            "title": "Add a restock note",
+            "summary": "Adds a short note about restock days. Test fixture.",
+            "files": [
+              { "path": "docs/notes/restock-days.md", "action": "create", "content": "# Restock days\n\nRestock the Sanford machines on Mondays and Thursdays.\n" }
+            ]
+          }
+        }
+      ],
+      "stop_reason": "tool_use"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "text", "text": "Saved. Review the change and click Approve if it looks right." }],
+      "stop_reason": "end_turn"
+    }
+  ]
+}

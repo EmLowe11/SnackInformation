@@ -115,8 +115,8 @@ export async function start({ port = 54322, host = '127.0.0.1', fixturesDir = DE
       let raw = '';
       for await (const c of req) raw += c;
       const body = JSON.parse(raw || '{}');
-      calls.push({ headers: { 'anthropic-beta': req.headers['anthropic-beta'] ?? null, 'anthropic-version': req.headers['anthropic-version'] ?? null, hasKey: Boolean(req.headers['x-api-key']) }, body });
-      if (!req.headers['x-api-key']) return send(401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
+      calls.push({ headers: { 'anthropic-beta': req.headers['anthropic-beta'] ?? null, 'anthropic-version': req.headers['anthropic-version'] ?? null, hasKey: Boolean(req.headers['x-api-key'] || req.headers.authorization) }, body });
+      if (!req.headers['x-api-key'] && !/^Bearer \S+/.test(req.headers.authorization ?? '')) return send(401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
       if (body.tool_choice && (body.tool_choice.type === 'any' || body.tool_choice.type === 'tool'))
         return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'forced tool_choice is not supported on this model' } });
       if (body.thinking && (body.thinking.type === 'disabled' || body.thinking.budget_tokens))

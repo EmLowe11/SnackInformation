@@ -369,3 +369,6 @@ img, svg { max-width: 100%; }
   .skeleton { animation: none; background: var(--surface-sunken); }
   .button:active, .fab:active { transform: none; }
 }
+
+/* Lists of cards: no bullets (build fix) */
+ul.stack, ol.stack { list-style: none; padding-left: 0; margin: 0; }

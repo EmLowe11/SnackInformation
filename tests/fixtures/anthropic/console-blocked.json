@@ -1,0 +1,27 @@
+{
+  "responses": [
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_test_blocked_1",
+          "name": "propose_change",
+          "input": {
+            "title": "Change the Console",
+            "summary": "Tries to edit a file the Console may not change. Test fixture.",
+            "files": [{ "path": "src/console/console.js", "action": "update", "content": "// nope\n" }]
+          }
+        }
+      ],
+      "stop_reason": "tool_use"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "text", "text": "That file can't be changed from here." }],
+      "stop_reason": "end_turn"
+    }
+  ]
+}

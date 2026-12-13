@@ -85,26 +85,26 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     expect(watch.problems, 'browser errors during the test').toEqual([]);
   },
 
-  ownerPage: async ({ browser, baseURL, sessions, allowedConsole }, use) => {
+  ownerPage: async ({ browser, baseURL, sessions, allowedConsole, viewport, isMobile, hasTouch, colorScheme, userAgent }, use) => {
     const storageState = await signedInState(sessions, browser, baseURL!, 'owner');
-    const context = await browser.newContext({ baseURL, storageState });
+    const context = await browser.newContext({ baseURL, storageState, viewport, isMobile, hasTouch, colorScheme, userAgent });
     const watch = watchContext(context, allowedConsole);
     await use(await context.newPage());
     await context.close();
     expect(watch.problems, 'browser errors during the test (owner)').toEqual([]);
   },
 
-  userPage: async ({ browser, baseURL, sessions, allowedConsole }, use) => {
+  userPage: async ({ browser, baseURL, sessions, allowedConsole, viewport, isMobile, hasTouch, colorScheme, userAgent }, use) => {
     const storageState = await signedInState(sessions, browser, baseURL!, 'user');
-    const context = await browser.newContext({ baseURL, storageState });
+    const context = await browser.newContext({ baseURL, storageState, viewport, isMobile, hasTouch, colorScheme, userAgent });
     const watch = watchContext(context, allowedConsole);
     await use(await context.newPage());
     await context.close();
     expect(watch.problems, 'browser errors during the test (user)').toEqual([]);
   },
 
-  anonPage: async ({ browser, baseURL, allowedConsole }, use) => {
-    const context = await browser.newContext({ baseURL });
+  anonPage: async ({ browser, baseURL, allowedConsole, viewport, isMobile, hasTouch, colorScheme, userAgent }, use) => {
+    const context = await browser.newContext({ baseURL, viewport, isMobile, hasTouch, colorScheme, userAgent });
     const watch = watchContext(context, allowedConsole);
     await use(await context.newPage());
     await context.close();
