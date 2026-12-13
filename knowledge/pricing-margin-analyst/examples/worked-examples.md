@@ -1,8 +1,7 @@
 # Worked examples: cost per unit and profit per item
 
-Checked by `money.test.mjs` (run `node --test money.test.mjs`; 5 of 5 pass).
-Prices are made up for the examples. Card fee 6% is an `ASSUMPTION:` until
-the owner gives the real reader rate (see `docs/08-owner-decisions.md`).
+Checked by `money.test.mjs` (run `node --test money.test.mjs`; 12 of 12 pass).
+Prices are made up for the examples. Card fee 6% is the owner's setting (D3).
 
 ## 1. Cost per unit with shipping shared across an order
 
@@ -14,9 +13,9 @@ Order: one case of 48 chips for **$16.99** and one case of 24 drinks for
 3. Chips: 1699¢ ÷ 48 = 35.3958¢, plus 3.4722¢ = **38.87¢ ($0.3887)** per bag.
 4. Drinks: 949¢ ÷ 24 = 39.5417¢, plus 3.4722¢ = **43.01¢ ($0.4301)** per can.
 
-Shipping is split **by units**, not by dollars. Split by units unless the owner
-picks another rule. A club membership fee is shared the same way over the
-units bought in the year (see the `money-math-florida-tax` skill).
+Shipping is split **by units**, not by dollars (owner decision D8). A club
+membership fee is **not** added to cost per unit; it is shown on its own line
+(D9).
 
 ## 2. Profit per item
 
