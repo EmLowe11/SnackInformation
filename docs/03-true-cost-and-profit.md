@@ -4,6 +4,8 @@ Updated 2026-12-13 for the owner's answers: shipping is shared **by units**
 (D8), the membership fee is **shown separately** (D9), margin target 40% and
 red under 25% (D10), warnings (D11), card fee 6% (D3). Code and tests:
 `knowledge/pricing-margin-analyst/examples/money.mjs` and `money.test.mjs`.
+Money is whole cents; cost per unit and every per-vend figure is in
+**hundredths of a cent** (`Hc`, 1 = $0.0001, the deal format's `costPerUnitHc`).
 
 The app's core number is **landed cost per unit**: what one bag, bar or can
 really costs by the time it is in the machine. Comparing shelf prices alone
@@ -29,7 +31,8 @@ tax treatment differ between stores.
 ## Formulas
 
 ```
-percent_off          = (regular_price - sale_price) / regular_price × 100      (only when both exist)
+percent_off          = (regular_price - sale_price) / regular_price × 100      (only when both exist;
+                                                                                 code returns basis points, 1365 = 13.65%, half up)
 
 shared_per_unit      = (shipping_order + pickup_cost_trip) / total_units_on_order   (by units, D8)
 
@@ -65,7 +68,9 @@ margin_pct           = profit_per_item / net_sale × 100
 
 `card_pct`, `card_fixed`, `cashless_share`, `commission_pct`, `shrink_pct`
 are settings per machine (or per location), editable by the owner. Defaults
-(D3): card 6%, cashless share 100%, commission 0%, shrink 0%.
+(D3): card 6%, cashless share 100%, commission 0%, shrink 0%. The code applies
+the 6% card fee when a machine gives none (`DEFAULT_CARD_FEE_BPS = 600`); a
+0% fee must be set on purpose.
 
 ### Break-even and target price
 
@@ -82,8 +87,12 @@ Example (cost $0.3796, 6% card fee, divisor 1.0686): break-even at **44¢**,
 ### Warnings (D11)
 
 `ASSUMPTION:` the owner accepted "Morgan's 11 warnings" on 2026-12-13, but the
-list itself was not saved in the repo. This list is rebuilt from the docs and
-needs Morgan's and the owner's confirmation. Thresholds live in settings.
+list itself was not saved in the repo. The 11 below are rebuilt from the docs
+and need Morgan's and the owner's confirmation. The code has a **12th** code,
+`free_shipping_needs_order` (last row), that is not in D11's 11: **the owner
+confirms whether to keep it.** Thresholds live in settings
+(`DEFAULT_THRESHOLDS`); the warning texts are built from them, so changing a
+threshold changes the text.
 
 | Code | Shown when |
 |---|---|
@@ -93,14 +102,16 @@ needs Morgan's and the owner's confirmation. Thresholds live in settings.
 | `shipping_unknown` | cost per unit leaves out unknown shipping |
 | `membership_required` | a membership is needed (fee shown separately) |
 | `divisor_unconfirmed` | the machine's county divisor isn't checked with Florida DOR yet |
-| `stale_price` | checked more than 14 days ago (`ASSUMPTION:` 14 days) |
-| `loss` | profit per item is zero or less |
-| `margin_red` | margin under 25% (D10) |
-| `margin_below_target` | margin 25% to under 40% (D10) |
-| `cogs_over_half` | cost per unit over 50% of the machine price |
+| `stale_price` | checked more than 14 days ago, or no check date (`ASSUMPTION:` 14 days) |
+| `loss` | profit per item is **below zero** (exactly zero is a 0% margin and shows `margin_red`) |
+| `margin_red` | margin under 25% (D10); 25.00% exactly is not red |
+| `margin_below_target` | margin 25.00% to under 40.00% (D10); 40.00% exactly meets the target |
+| `cogs_over_half` | cost per unit over 50% of the machine price (exactly 50% is fine) |
+| `free_shipping_needs_order` | **12th, not in D11's 11, owner to confirm:** free shipping only comes with a qualifying order (see the free-shipping rule above) |
 
-(`free_shipping_needs_order`, shown when free shipping needs a qualifying
-order, is a twelfth note kept from the free-shipping rule above.)
+Margin is compared **exactly** (profit × 10,000 against threshold × net sales),
+never on the rounded display value, so 24.996% is red even though it displays
+as 25.00%.
 
 ### Florida vending tax note
 
@@ -122,7 +133,7 @@ fee, if any, is shown separately and isn't in these numbers.)
 
 | Step | Value |
 |---|---|
-| percent off | (21.98 − 18.98) / 21.98 = 13.6% |
+| percent off | (21.98 − 18.98) / 21.98 = 13.65% |
 | landed pack cost | $18.98 |
 | cost per unit | 18.98 / 50 = $0.3796 |
 | net sale | 1.75 / 1.0686 = $1.6377 |
@@ -141,12 +152,22 @@ fee, if any, is shown separately and isn't in these numbers.)
   formula fix can recompute everything.
 - Every price record carries `source` (owner, receipt, agent lead, API),
   `url`, `checked_at`, `store`, `fulfillment`, `membership_required`.
-- Unit tests (see [07-testing-and-accessibility.md](07-testing-and-accessibility.md)):
-  the worked example above; sale price null; regular price null; shipping
-  shared by units across 3 lines sums back to the order shipping (within
-  rounding); coupons, tax and pickup; card fixed fee, cashless share,
-  commission and shrink; break-even and target price; every warning; zero or
-  missing units; divisor table lookups; rounding edge cases (e.g. $0.005).
+- Rounding rule: **half up (away from zero)**, only at defined steps (cost per
+  unit, net sale, each fee, display). `$0.005` shows as `$0.01`; `$0.025` as
+  `$0.03` (not banker's).
+- Divisors are a table (`FLORIDA_VENDING_DIVISORS`, by county surtax in basis
+  points) plus a per-county setting (`DEFAULT_COUNTY_SURTAX_BPS`, `ASSUMPTION:`
+  Orange 1/2%, Seminole 1%, unconfirmed until DR-15DSS is checked).
+- Unit tests (see [07-testing-and-accessibility.md](07-testing-and-accessibility.md);
+  all in `money.test.mjs`, 34 tests): the worked example above; sale price
+  null (pack price falls back to regular); regular price null; percent off;
+  shipping shared by units across 3 lines sums back to the order shipping
+  (exactly, in whole cents, via `allocateByUnits`; and within rounding in cost
+  per unit); coupons, tax and pickup; no membership field in cost per unit;
+  card default 6%, fixed fee, cashless share, commission and shrink;
+  break-even and target price; every warning alone, with exact boundaries at
+  25.00%/24.99% and 40.00%/39.99%, 14 days, and 50% of the price; zero or
+  missing units; divisor table lookups; half-cent rounding.
 
 ## Sources
 

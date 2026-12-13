@@ -1,6 +1,6 @@
 # Worked examples: cost per unit and profit per item
 
-Checked by `money.test.mjs` (run `node --test money.test.mjs`; 12 of 12 pass).
+Checked by `money.test.mjs` (run `node --test money.test.mjs`; 34 of 34 pass). `node money.mjs` prints these numbers and a PASS line.
 Prices are made up for the examples. Card fee 6% is the owner's setting (D3).
 
 ## 1. Cost per unit with shipping shared across an order

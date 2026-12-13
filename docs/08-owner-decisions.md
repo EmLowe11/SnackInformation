@@ -48,7 +48,7 @@ page and removed if this page answers it.
 
 A14 done (ADR 0002; docs 02, 05, 06). A15 done (one deal format in doc 02,
 `validate-deals.mjs`, retailer-terms notes). A16 done (`money.mjs`: all fees,
-break-even, warnings; 12 tests). A17 done in docs, skills and the tested path
+break-even, warnings; 34 tests). A17 done in docs, skills and the tested path
 deny list; it takes effect when the app is built. A18 done
 ([09-copy-strings.md](09-copy-strings.md)). Two texts were never saved and
 were rebuilt, so they need a yes: D11's list of 11 warnings (doc 03) and the

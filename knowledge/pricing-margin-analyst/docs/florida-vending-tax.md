@@ -55,5 +55,8 @@ Example: $1.75 vend in a 1/2% surtax county → 175 ÷ 1.0686 = 163.77¢ taxable
 - Earlier project docs used 1.0686 as "the 6.5% example". That is right for a
   6.5% combined rate (6% state + 1/2% county) but may be wrong for Seminole.
   The app must store a divisor per machine location, not one global value.
-- `docs/08-owner-decisions.md` (D2) defaults new machines to **Seminole**, so
-  confirming Seminole's divisor comes first.
+- `docs/08-owner-decisions.md` (D2, decided 2026-12-13): machines are in **both
+  Seminole and Orange**, each with a county setting. Confirm both divisors
+  before launch (Seminole's first, since it is the less certain one).
+- In code: `FLORIDA_VENDING_DIVISORS` (this table) and
+  `DEFAULT_COUNTY_SURTAX_BPS` in `examples/money.mjs`, tested.
