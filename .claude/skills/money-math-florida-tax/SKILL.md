@@ -24,7 +24,7 @@ profit_per_item    = net_sale - cost_per_unit - card_fee - commission - shrink
 margin_pct         = profit_per_item / net_sale × 100
 ```
 
-- **Divisor** per county from the Florida DOR table (Rule 12A-1.044 and 12A-15.011). 1.0686 is the 6.5% example. It is **not** 1 + rate. It is stored in settings and checked before launch.
+- **Divisor** per county from the Florida DOR table (Rule 12A-1.044 and 12A-15.011). 1.0686 is the food and beverage divisor for a 1/2% surtax county (6.5% combined, believed to be Orange); a 1% surtax county (believed to be Seminole, the default county) uses 1.0726. Both county rates are unconfirmed: check the DOR surtax chart (DR-15DSS). Table: `knowledge/pricing-margin-analyst/docs/florida-vending-tax.md`. It is **not** 1 + rate. It is stored in settings and checked before launch.
 - Purchases for resale are usually tax-exempt with an Annual Resale Certificate. Store per store whether it is used.
 - Show "cost per unit (cash)" and "cost per unit (incl. membership and trip)" separately. Show free-shipping thresholds both "alone" and "in a qualifying order".
 - **Worked example (test fixture):** vend $1.75, divisor 1.0686, 100% cashless, 6% card fee → net sale $1.6377. With cost per unit $0.3796: profit $1.1531, margin 70.4%.

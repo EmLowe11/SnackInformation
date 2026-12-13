@@ -1,0 +1,11 @@
+# Knowledge: security-expert
+
+Read every file here before you answer. Prefer it over memory.
+
+- `docs/owasp-session-management.md`: entropy, hashed tokens, cookie attributes, timeouts
+- `docs/owasp-csrf.md`: Fetch Metadata, Origin fallback, token patterns
+- `docs/owasp-llm-prompt-injection.md`: indirect injection, tool-boundary checks, human approval, mapped to our rules
+- `docs/github-fine-grained-tokens.md`: why fine-grained, and our one-repo, Contents-only token
+- `examples/request-guards.mjs`: CSRF guard with `Sec-Fetch-Site` and `Origin` (`node request-guards.mjs`)
+- `examples/session-token.mjs`: id + verifier session, only a hash stored, idle timeout (`node session-token.mjs`)
+- `examples/path-allowlist.mjs`: proposal path checks against the deny list and allow-list (`node path-allowlist.mjs`)

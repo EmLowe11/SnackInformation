@@ -14,7 +14,11 @@ for the Claude and GitHub calls, Netlify Blobs for data, and no other servers.
 - `docs/README.md`: index of the research and decisions
 - `docs/08-owner-decisions.md`: the owner's answers. Open items use working defaults labeled `ASSUMPTION:`
 - `docs/expert-roster.md`: who does what, and which skills each agent has
-- `knowledge/jade/`: brand and marketing files (Jade reads these)
+- `knowledge/<agent-name>/`: each agent's own knowledge: `docs/` (notes from official
+  documentation, each with its source link) and `examples/` (small worked examples,
+  run and passing). Jade's folder is `knowledge/jade/`, which also holds the brand and
+  marketing files. Every agent reads its folder first and prefers it over memory.
+  Index: `knowledge/README.md`
 
 ## The team
 

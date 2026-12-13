@@ -1,0 +1,27 @@
+// Vitest example. Run from a folder that has vitest installed:  npx vitest run format-money.test.mjs
+import { describe, it, expect } from 'vitest';
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+export const formatCents = (cents) => {
+  if (!Number.isInteger(cents)) throw new TypeError('cents must be an integer');
+  return usd.format(cents / 100);
+};
+export const percentOff = (regular, sale) => Math.round(((regular - sale) * 10000) / regular); // basis points
+
+describe('formatCents', () => {
+  it('shows dollars and cents', () => {
+    expect(formatCents(1598)).toBe('$15.98');
+    expect(formatCents(5)).toBe('$0.05');
+    expect(formatCents(123456)).toBe('$1,234.56');
+  });
+  it('rejects non-integers', () => {
+    expect(() => formatCents(15.98)).toThrow(TypeError);
+  });
+});
+
+describe('percentOff', () => {
+  it('works in basis points', () => {
+    expect(percentOff(1898, 1598)).toBe(1581); // 15.81%
+    expect(percentOff(1000, 1000)).toBe(0);
+  });
+});

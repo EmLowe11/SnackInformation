@@ -1,0 +1,40 @@
+/* Snack Deal Finder design tokens: Liquid Glass for navigation, solid content.
+   Brand: ASSUMPTION (docs/08 D6) crest dark brown and tan plus a neutral.
+   Tan is decorative only (fills, rules), never text on white.
+   Contrast pairs are checked by contrast-check.mjs. */
+:root {
+  --bg: #f2f2f7;            /* page */
+  --surface: #ffffff;       /* content cards: solid, never glass */
+  --text: #1d1d1f;          /* 16.8:1 on surface */
+  --text-secondary: #5c5c66;/* checked >= 4.5:1 on surface */
+  --accent: #5a3a1e;        /* brand dark brown: links/buttons on surface, >= 4.5:1 */
+  --brand-tan: #c8a97e;     /* decorative only */
+  --price-down: #0f7a3a;    /* always with "↓ Down" text, never color alone */
+  --glass-tint: rgb(255 255 255 / 0.78);
+  --glass-blur: blur(20px) saturate(180%);
+  --tap: 44px;              /* HIG 44x44 pt */
+  --radius: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000; --surface: #1c1c1e; --text: #f5f5f7; --text-secondary: #a1a1aa;
+    --accent: #d9b98c; --price-down: #4cd47c; --glass-tint: rgb(28 28 30 / 0.78);
+  }
+}
+.tab-bar {                      /* functional layer: Liquid Glass (regular) */
+  position: fixed; inset: auto 12px max(12px, env(safe-area-inset-bottom)) 12px;
+  min-height: 56px; border-radius: 28px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.tab-bar a { min-width: var(--tap); min-height: var(--tap); color: var(--text); }
+.card { background: var(--surface); color: var(--text); border-radius: var(--radius); } /* content layer */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tab-bar { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

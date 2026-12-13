@@ -164,6 +164,7 @@ export default async (req: Request) => {
       system: DEAL_FINDER_SYSTEM_PROMPT,               // store list, Sanford FL, "call submit_deals once"
       tools: [
         { type: "web_search_20260318", name: "web_search", max_uses: 8,
+          allowed_callers: ["direct"],   // default on 20260209+ is code execution (dynamic filtering)
           user_location: { type: "approximate", city: "Sanford", region: "Florida",
                            country: "US", timezone: "America/New_York" } },
         { name: "submit_deals", description: "Report the deals you found.",

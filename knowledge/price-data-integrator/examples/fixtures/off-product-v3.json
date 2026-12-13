@@ -1,0 +1,12 @@
+{
+  "code": "0028400090858",
+  "status": "success",
+  "result": { "id": "product_found", "name": "Product found" },
+  "product": {
+    "code": "0028400090858",
+    "product_name": "Example Cheese Crackers",
+    "brands": "Example Brand",
+    "quantity": "1 oz",
+    "image_front_url": "https://images.openfoodfacts.org/images/products/002/840/009/0858/front_en.3.400.jpg"
+  }
+}

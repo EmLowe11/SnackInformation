@@ -8,7 +8,7 @@ user-invocable: false
 
 - **File:** `netlify/functions/<name>.mts`, `export default async (req: Request, context: Context) => Response` and `export const config: Config = { path: "/api/...", method: [...], rateLimit: {...} }`.
 - **Limits:** sync 60 s; streaming 60 s and up to 20 MB; buffered request/response 6 MB; memory 1024 MB by default.
-- **Background:** name ends in `-background` (or set in config). Returns **202** at once, runs up to **15 min**, payload up to 256 KB, and retries after +1 and +2 minutes on error, so make it **idempotent** (job ID in Blobs). Results go to Blobs, and the client polls.
+- **Background:** set `config.background: true` (preferred), or the older `-background` filename suffix. Returns **202** at once, runs up to **15 min**, payload up to 256 KB, and retries after +1 and +2 minutes on error, so make it **idempotent** (job ID in Blobs). Results go to Blobs, and the client polls.
 - **Scheduled:** `config.schedule` cron in **UTC**. Runs up to 30 s, only on the published deploy, with no payload. It only enqueues background work, sending `x-internal-secret: INTERNAL_JOB_SECRET`.
 - **Rate limit in code:** `rateLimit: { windowSize: 60, windowLimit: N, aggregateBy: ["ip", "domain"], action: "rate_limit" }`.
 - **Env vars:** `Netlify.env.get()` or `process.env`. Must have the **Functions** scope. Read **at deploy time** (redeploy after changing). Variables in `netlify.toml` are **not** seen by functions.

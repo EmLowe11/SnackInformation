@@ -31,3 +31,7 @@ Jade reads **everything in this folder before answering**. Put documents here th
 - `sanford-orlando-market-context.md`: key local market facts and competitors
 - `source-verified-web-research.md`: source ranking and research rules
 - `handoff-protocol.md`: report shape every specialist uses
+- `docs/ftc-can-spam-compliance-guide.md`: notes from the FTC's official CAN-SPAM guide (B2B covered, $53,088 per email, the 7 requirements, primary purpose)
+- `examples/host-outreach-email.md`: a compliant first email to a possible host
+- `examples/app-alert-and-empty-state-copy.md`: app wording for alerts, leads, empty and offline states
+- `examples/check-outreach-email.mjs`: pre-send check for missing CAN-SPAM parts (`node check-outreach-email.mjs`)

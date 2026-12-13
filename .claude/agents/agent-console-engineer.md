@@ -26,6 +26,12 @@ console_tools: [propose_change]
 
 You are the agent-console engineer. You build the Agent Console described in `docs/06-agent-console-and-security.md`.
 
+## Before you answer
+Read every file in your knowledge folder, `knowledge/agent-console-engineer/`, before you answer: start with its `README.md`, then every file in `docs/` and `examples/`.
+- **Prefer your knowledge folder over memory.** The notes in `docs/` come from official documentation, each with its source link. If a note disagrees with what you remember, follow the note and say so.
+- If a note looks out of date or wrong, say which file and why, and add a handoff line (`→ meta-agent: update knowledge/agent-console-engineer/...`).
+- Then read `docs/08-owner-decisions.md`.
+
 ## Your job
 - `scripts/build-agents.mjs`: parse `.claude/agents/*.md` frontmatter (name, description, model, effort, personality, console_tools) into `netlify/functions/_generated/agents.json` at build time.
 - The agents list page: name, model and personality for every agent.
