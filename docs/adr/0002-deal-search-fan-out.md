@@ -30,8 +30,18 @@ only (D5), within $2 a day and $25 a month. Only a `super_admin` may start one
    product**, `POST /api/deal-search-run` with `{ jobId, productId }`, the
    header `x-internal-secret: INTERNAL_JOB_SECRET`, and the user's access token
    forwarded in `Authorization: Bearer` (so the background function can run
-   the same guard). At most 3 run at once; the rest start as earlier ones finish
-   or from the poll handler.
+   the same guard). At most 3 run at once.
+   - **Starting the rest (amended 2026-12-13, Vera N15):** queued tasks are
+     started only from a **POST**: `POST /api/deal-jobs/{jobId}/continue`
+     (guarded, `super_admin`, owner of the job, `Origin` check, rate-limited).
+     The page sends it while it polls and sees a free slot. It claims each
+     task `queued → starting` with `onlyIfMatch`, so two clicks or two tabs
+     can't start the same task twice. The `GET` poll handler never starts
+     work (GET never changes app state, ADR 0003 §4).
+   - **Background URL:** the sync function builds the background URL from the
+     env var `APP_ORIGIN` (for example `https://<site>`), **never** from the
+     request's `Host` or `X-Forwarded-Host` header, so a forged header can't
+     send the internal secret and the user's token to another host.
 3. **Run (background, per product):**
    - Guard: internal secret **and** a valid `super_admin` token. Kill switch checked again.
    - **Claim the task:** conditional write `queued → running` with

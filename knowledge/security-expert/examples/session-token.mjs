@@ -1,3 +1,5 @@
+// REFERENCE ONLY since ADR 0003: Supabase issues our sessions (cookies __Host-sb-access, __Secure-sb-refresh).
+// This file shows the OWASP id + verifier pattern; the app does not use it.
 // Session token with the identifier + verifier split (OWASP Session Management):
 // cookie = id.verifier; the server stores only SHA-256(verifier).
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
