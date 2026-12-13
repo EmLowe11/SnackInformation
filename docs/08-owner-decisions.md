@@ -64,6 +64,8 @@ Working defaults are in [adr/0003-supabase-auth.md](adr/0003-supabase-auth.md) a
 | Q21 | Who may run paid deal searches | `super_admin` only. **Recommended: keep.** |
 | Q22 | What a plain `user` may see (registration is open) | Only a "you don't have access yet" screen; all business data and every paid action need `super_admin`. Say if staff should get a read-only role later. |
 | Q23 | MFA for Approve | The `super_admin` sets up an authenticator app; Approve asks for a code within 5 minutes. **Recommended: keep.** |
+| Q24 | Code from the authenticator app for everything, not only Approve | Once the `super_admin` has set up the authenticator app, every `super_admin` page and action (chat, business data, paid searches) needs a session that passed the app code (aal2), so a stolen or reused password alone opens nothing. Approve still asks for a fresh code within 5 minutes. **Recommended: yes.** |
+| Q25 | Warnings list | The 11 accepted warnings were rebuilt in docs/03, plus a 12th (`free_shipping_needs_order`). Prices are stale after 14 days, and a price with no check date counts as stale. Owner to confirm. |
 
 ## How to record an answer
 
