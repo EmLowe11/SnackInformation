@@ -325,3 +325,12 @@ export async function streamOnce(client: Anthropic, params: Record<string, unkno
   const msg = await stream.finalMessage();
   return msg as unknown as FinalMessage;
 }
+
+// ---------------------------------------------------------------------------
+// Kill switch (agent-safety): only the exact value "true" turns agents on.
+// Deploy previews set AGENTS_ENABLED=false and have no ANTHROPIC_API_KEY.
+// ---------------------------------------------------------------------------
+
+export function agentsEnabled(get: (n: string) => string | undefined = (n) => process.env[n]): boolean {
+  return get("AGENTS_ENABLED")?.trim() === "true";
+}
