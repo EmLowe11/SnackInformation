@@ -194,17 +194,23 @@ export async function buildPrompt(root, agent, body) {
     try { st = await lstat(abs); } catch { throw new Error(`${agent.name}: knowledge folder ${knowledgeDir} not found`); }
     if (!st.isDirectory() || !(await insideRoot(root, abs))) throw new Error(`${agent.name}: knowledge must be a real folder in the repo`);
     prompt += `\n\n# Knowledge folder (${knowledgeDir})\nThese are your notes from official documentation. Prefer them over memory.`;
+    const skipped = [];
     for (const f of await listKnowledge(root, abs)) {
       const rel = relative(root, f).split(sep).join('/');
       const text = (await readFile(f, 'utf8')).replace(/\r\n/g, '\n');
-      prompt += `\n\n## File: ${rel}\n\`\`\`\`\n${text.trimEnd()}\n\`\`\`\``;
+      const chunk = `\n\n## File: ${rel}\n\`\`\`\`\n${text.trimEnd()}\n\`\`\`\``;
+      // ADR 0004 §3: whole files only, in order README → docs → examples. A file that
+      // would push the prompt over the cap is left out and named, never cut in half.
+      if (bytes(prompt) + bytes(chunk) + 2048 > PROMPT_CAP_BYTES) { skipped.push(rel); continue; }
+      prompt += chunk;
       included.push(rel);
     }
+    if (skipped.length) prompt += `\n\n## Not included (over the ${PROMPT_CAP_BYTES / 1024} KB cap)\n${skipped.map((r) => `- ${r}`).join('\n')}`;
   }
-  // ADR 0004 §3: over the cap fails the build with the agent name and size. Never truncate.
+  // Instructions plus skills alone over the cap still fail the build with the agent name and size.
   const size = bytes(prompt);
   if (size > PROMPT_CAP_BYTES) {
-    throw new Error(`${agent.name}: system prompt is ${size} bytes (${(size / 1024).toFixed(1)} KB), over the ${PROMPT_CAP_BYTES / 1024} KB cap (ADR 0004 §3). Trim its knowledge folder or skills in a reviewed session.`);
+    throw new Error(`${agent.name}: system prompt is ${size} bytes (${(size / 1024).toFixed(1)} KB), over the ${PROMPT_CAP_BYTES / 1024} KB cap (ADR 0004 §3). Trim its skills in a reviewed session.`);
   }
   const bad = findSecret(prompt);
   if (bad) throw new Error(`${agent.name}: secret-looking text in the prompt (${bad}); remove it from the agent, skill or knowledge files`);

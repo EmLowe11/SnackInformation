@@ -458,9 +458,12 @@ export function buildOwnerDeal(
  * `latest/`, unconfirmed leads to `lead/`. Miles's deal search writes its leads through
  * this function so the keys stay the same everywhere.
  */
+let historySeq = 0;
 export async function recordDeal(prices: BlobStoreLike, deal: Deal): Promise<void> {
   if (!isId(deal.productId) || normalizeStore(deal.store) === "") throw new Error("bad deal keys");
-  const tail = `${deal.checkedAt}-${rand6()}`;
+  // Same-millisecond writes keep their order: a per-instance counter sorts before the random part.
+  historySeq = (historySeq + 1) % 1_000_000;
+  const tail = `${deal.checkedAt}-${String(historySeq).padStart(6, "0")}-${rand6()}`;
   const res = await prices.setJSON(historyKey(deal.productId, tail), deal, { onlyIfNew: true });
   if (!res.modified) throw new Error("history key already exists");
   if (deal.status === "confirmed") await prices.setJSON(latestKey(deal.productId, deal.store), deal);

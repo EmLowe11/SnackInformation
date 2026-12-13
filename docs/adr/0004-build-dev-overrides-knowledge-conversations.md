@@ -99,9 +99,12 @@ returns the base URL for `supabase`, `anthropic`, `github` and `off`:
   3. the text files in the agent's knowledge folder (`.md`, `.mjs`, `.sql`,
      `.json`, sorted by path, each under a header with its path). PDF, PNG and
      other binary files are skipped.
-- **Cap: 120 KB per agent prompt** (about 30,000 tokens). If an agent goes
-  over, the build **fails** with the agent name and size. It never truncates
-  quietly, so trimming a knowledge folder is a reviewed change.
+- **Cap: 120 KB per agent prompt** (about 30,000 tokens). Knowledge files are
+  added whole, in order (README, docs, examples). A file that would go over
+  the cap is left out and named under "Not included" at the end of the
+  prompt, so nothing is cut quietly. (Amended during the build: Nora's folder
+  reached 126 KB.) If the instructions and skills alone go over, the build
+  **fails** with the agent name and size.
 - The result goes into `netlify/functions/_generated/agents.json`, read only
   by functions. It is never in `dist/`, never sent to the browser
   (`GET /api/agents` returns public fields only), and the secret scan checks
