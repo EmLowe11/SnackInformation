@@ -27,7 +27,8 @@ export function seededUsers(): Promise<SeededUsers> {
 async function load(): Promise<SeededUsers> {
   let fromMock: Partial<SeededUsers> | undefined;
   try {
-    const mod = (await import('../../mocks/supabase-mock.mjs')) as { SEED_USERS?: Partial<SeededUsers> };
+    const specifier = '../../mocks/supabase-mock.mjs'; // a variable, so tsc doesn't need the file
+    const mod = (await import(specifier)) as { SEED_USERS?: Partial<SeededUsers> };
     fromMock = mod.SEED_USERS;
   } catch {
     // The mock is optional here: the harness self-test runs without it.

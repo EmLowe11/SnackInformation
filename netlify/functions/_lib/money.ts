@@ -676,7 +676,7 @@ export interface TripResult {
   uncoveredProductIds: string[];
 }
 
-interface Candidate { deal: DealInput; line: TripLine; taxCents: number }
+interface Candidate { deal: DealInput; line: TripLine }
 
 /** The usable deal for one product at one store: whole packs for the quantity, cheapest line first. */
 function candidateFor(deals: DealInput[], item: RestockItem, store: StoreSettings): Candidate | null {
@@ -697,7 +697,7 @@ function candidateFor(deals: DealInput[], item: RestockItem, store: StoreSetting
       leftoverUnits: packs * deal.unitsPerPack - item.qty, packPriceCents: pack, lineCents: packs * (pack - coupon + tax),
       membershipRequired: deal.membershipRequired === true,
     };
-    if (!best || line.lineCents < best.line.lineCents || (line.lineCents === best.line.lineCents && line.unitsBought > best.line.unitsBought)) best = { deal, line, taxCents: tax };
+    if (!best || line.lineCents < best.line.lineCents || (line.lineCents === best.line.lineCents && line.unitsBought > best.line.unitsBought)) best = { deal, line };
   }
   return best;
 }
@@ -706,11 +706,10 @@ function buildStop(storeName: string, store: StoreSettings, cands: Candidate[], 
   const lines = cands.map((c) => c.line);
   const itemsCents = lines.reduce((s, l) => s + l.lineCents, 0);
   // Shipping applies to the lines that are not picked up.
-  let ship = 0, shippingUnknown = false, anyShipped = false, anyPickup = false, tripCents = 0;
+  let ship = 0, shippingUnknown = false, anyShipped = false, tripCents = 0;
   let threshold: number | null = null;
   for (const { deal, line } of cands) {
     if (isPickupLike(line.fulfillment)) {
-      anyPickup = true;
       tripCents = Math.max(tripCents, deal.pickupTripCents ?? store.pickupTripCents ?? 0);
       continue;
     }
@@ -719,7 +718,6 @@ function buildStop(storeName: string, store: StoreSettings, cands: Candidate[], 
     const t = deal.freeShippingThresholdCents ?? store.freeShippingThresholdCents ?? null;
     if (t != null) threshold = threshold == null ? t : Math.min(threshold, t);
   }
-  void anyPickup;
   const freeShippingApplied = anyShipped && threshold != null && itemsCents >= threshold;
   if (freeShippingApplied) { ship = 0; shippingUnknown = false; }
   const covered = new Set(lines.map((l) => l.productId));
