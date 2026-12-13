@@ -38,11 +38,11 @@ page and removed if this page answers it.
 | A17 | Vera's fixes: deny list, session hardening, production-only secrets and preview isolation, narrow CSP `img-src`, budgets only in env vars, one Open Food Facts contact env var name | security-expert, netlify-engineer |
 | A18 | Save Jade's approved wording to her folder and a copy/strings doc | jade-vending-marketing |
 
-### Still open
+### Models (Q19)
 
-| # | Question |
-|---|---|
-| Q19 | The owner answered "yes" to "Move Miles to haiku, or keep every agent as it is? Recommended: keep." That answer is unclear, so nothing was changed. Every agent keeps its model until the owner confirms. |
+| # | Question | Status | Answer |
+|---|---|---|---|
+| Q19 | Move Miles to haiku, or keep every agent's model? | DECIDED (2026-12-13) | **Every agent keeps its current model.** No change. |
 
 ## How to record an answer
 
