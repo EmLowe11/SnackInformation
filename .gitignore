@@ -1,6 +1,17 @@
 node_modules/
 .env
 .env.*
+!.env.example
 .netlify/
 .vite/
 dist/
+*.tsbuildinfo
+
+# Generated at build time (scripts/build-agents.mjs); never committed, never in dist/
+netlify/functions/_generated/
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+coverage/
