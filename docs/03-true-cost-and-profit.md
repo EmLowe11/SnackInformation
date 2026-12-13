@@ -2,8 +2,11 @@
 
 Updated 2026-12-13 for the owner's answers: shipping is shared **by units**
 (D8), the membership fee is **shown separately** (D9), margin target 40% and
-red under 25% (D10), warnings (D11), card fee 6% (D3). Code and tests:
-`knowledge/pricing-margin-analyst/examples/money.mjs` and `money.test.mjs`.
+red under 25% (D10), warnings (D11), card fee 6% (D3). **The app's code** is
+`netlify/functions/_lib/money.ts` (the server does all money math), tested in
+`tests/unit/money.test.ts` and `tests/unit/trip.test.ts` (Vitest). The reference copy
+`knowledge/pricing-margin-analyst/examples/money.mjs` and `money.test.mjs` stays as the
+worked-examples source; a parity test checks that the two give the same numbers.
 Money is whole cents; cost per unit and every per-vend figure is in
 **hundredths of a cent** (`Hc`, 1 = $0.0001, the deal format's `costPerUnitHc`).
 
@@ -113,6 +116,52 @@ Margin is compared **exactly** (profit × 10,000 against threshold × net sales)
 never on the rounded display value, so 24.996% is red even though it displays
 as 25.00%.
 
+### From a deal record to the screen: `dealView`, `rankDeals`, `bestTrip`
+
+`dealView(deal, product, machine, settings, now)` turns one deal record (the one
+deal format, A15) into everything a deal card shows, from integers only. Cost per unit
+comes from the record's price, units, shipping, coupon and purchase tax, never from the
+stored `costPerUnitHc`. Profit uses the product's one machine price
+(`products.vendPriceCents`) and the machine's county divisor and fees.
+
+| Field | Meaning |
+|---|---|
+| `packPriceCents`, `percentOffBps` | sale price, else regular price; percent off only when both exist |
+| `costPerUnitHc`, `costIncludesShipping` | cost for this item alone; `false` when shipping is unknown (it is left out and `shipping_unknown` fires) |
+| `costPerUnitInOrderHc`, `freeShippingOnlyInOrder` | cost inside a qualifying free-shipping order (shipping 0). Set when the record says free shipping needs an order, or the pack is under the store's threshold. Null otherwise |
+| `profit` (`profitHc`, `marginBps`, `band`), `profitInOrder` | profit per item at the machine; `band` is `loss`, `red`, `below_target` or `ok`, compared exactly. Null when the product has no machine price |
+| `breakEvenVendCents`, `targetVendCents`, `maxCostHcForTarget` | break-even price, 40% price, highest cost that still makes 40% at this price |
+| `membership` | `{ required, name, annualFeeCents, held }`: its own line, never in cost per unit (D9) |
+| `warnings`, `blocked` | the warnings above. `blocked` is `needs_pack_count`, `needs_price` or `bad_data` when no cost per unit can be computed; the record then has null money and no error is thrown, so one bad record cannot break a list |
+
+Purchase tax is 0 at a store where the resale certificate is used. A store run is
+charged (shared by units) only for pickup and in-store items, from the deal's
+`pickupTripCents` or the store's. Both default to 0 until the owner enters them.
+
+`rankDeals(views)` sorts cheapest cost per unit first. Deals with unknown shipping come
+after every deal with known shipping (their cost leaves shipping out, so it would look
+too good), and deals with no cost come last. Ties: store name, then id.
+
+`bestTrip(restock, latestByProduct, settings)` answers "which store do I go to for my restock
+list?". The list is the favorites with `restockQty`, in **sellable units** (`ASSUMPTION:` units,
+not packs); the code buys **whole packs** (`ceil(units / unitsPerPack)`). Per store it totals:
+
+```
+items_cents = sum over list items of packs x (pack_price - coupon + purchase_tax)
+shipping    = highest single-item shipping on the shipped lines; 0 when items reach the free-shipping threshold
+trip_cents  = the store run, once per store (pickup lines only)
+cash_cents  = items_cents + shipping
+total_cents = cash_cents + trip_cents          (the membership fee is NOT in it, D9)
+```
+
+Ranking: most list items covered, then known shipping before unknown, then least
+`total_cents`, then store name. A line whose deal needs a membership the owner does not
+hold is **left out of the ranking but shown** in `excluded` with what the store would
+cover and cost (and the fee, on its own line). At one store the cheapest line the owner
+can buy is used. Unconfirmed leads and sample prices still count and are counted
+(`unconfirmedLines`, `sampleLines`) so the screen can say so. `ASSUMPTION:` when only the
+flag "free shipping needs an order" is known (no threshold), shipping is charged.
+
 ### Florida vending tax note
 
 Florida taxes food and drinks sold through vending machines. Operators divide
@@ -159,7 +208,8 @@ fee, if any, is shown separately and isn't in these numbers.)
   points) plus a per-county setting (`DEFAULT_COUNTY_SURTAX_BPS`, `ASSUMPTION:`
   Orange 1/2%, Seminole 1%, unconfirmed until DR-15DSS is checked).
 - Unit tests (see [07-testing-and-accessibility.md](07-testing-and-accessibility.md);
-  all in `money.test.mjs`, 34 tests): the worked example above; sale price
+  `money.test.mjs`, 34 tests, ported to `tests/unit/money.test.ts` with the same 34 plus
+  `dealView`, `rankDeals` and a parity check; `trip.test.ts` has the `bestTrip` cases): the worked example above; sale price
   null (pack price falls back to regular); regular price null; percent off;
   shipping shared by units across 3 lines sums back to the order shipping
   (exactly, in whole cents, via `allocateByUnits`; and within rounding in cost
@@ -168,6 +218,12 @@ fee, if any, is shown separately and isn't in these numbers.)
   break-even and target price; every warning alone, with exact boundaries at
   25.00%/24.99% and 40.00%/39.99%, 14 days, and 50% of the price; zero or
   missing units; divisor table lookups; half-cent rounding.
+
+The worked example is also the shared end-to-end vector: `WORKED_EXAMPLE` in `money.ts`
+(product, deal, machine `orange`, expected cents and display text). On the Orange machine
+(divisor 1.0686) it shows cost per unit **$0.3796**, profit **$1.1531**, margin **70.4%**,
+13.7% off, break-even 44¢, 40% price 76¢. On the default Seminole machine (divisor 1.0726,
+unconfirmed) the same deal gives profit **$1.1469**, margin 70.3%.
 
 ## Sources
 

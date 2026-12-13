@@ -321,95 +321,78 @@ export const showWholeCents = (cents: number): string => usd2.format(cents / 100
 export const showPct = (bps: number): string => { const t = roundDiv(bps, 10); return `${t < 0 ? '-' : ''}${Math.floor(Math.abs(t) / 10)}.${Math.abs(t) % 10}%`; };
 
 // ===========================================================================
-// Settings used by the money code (the defaults below are ASSUMPTIONS, kept in settings)
+// Settings the money code reads (structural: the app's AppSettings in settings.ts fits)
 // ===========================================================================
 
-/** One machine (D2). Settings hold the divisor as a string; when it is missing it comes from the county surtax. */
-export interface MachineSettings {
+/**
+ * One machine (D2). Fee fields are flat, as `settings.ts` stores them; a nested `fees` object is also read.
+ * Missing fees fall back to D3 (card 6%, 100% cashless, no commission, no shrink). The divisor is a
+ * decimal string; when it is missing it comes from the county surtax (ASSUMPTION: unconfirmed, DR-15DSS).
+ */
+export interface MachineInput extends Fees {
   id: string;
-  name: string;
-  county: string;
-  surtaxBps: number;
+  county?: string;
+  surtaxBps?: number;
   divisor?: string;
-  divisorConfirmed: boolean;
-  fees: Required<Fees>;
+  divisorConfirmed?: boolean;
+  fees?: Fees;
 }
 
-/** One store (D1). The membership fee is shown on its own line and is never in cost per unit (D9). */
-export interface StoreSettings {
-  name: string;
-  membershipName: string | null;
-  membershipFeeAnnualCents: number | null;
-  membershipHeld: boolean;
-  usesResaleCertificate: boolean;
-  pickupTripCents: number;
-  freeShippingThresholdCents: number | null;
+/**
+ * One store (D1). Matched to a deal's `store` by name with case and punctuation ignored,
+ * against `id` or `label`. The membership fee is shown on its own line and is never in cost per unit (D9).
+ */
+export interface StoreInput {
+  id: string;
+  label?: string;
+  membershipName?: string | null;
+  membershipHeld?: boolean;
+  membershipAnnualFeeCents?: number | null;
+  usesResaleCertificate?: boolean;
+  /** Cost of a run to this store, in cents. Optional; 0 when missing (ASSUMPTION: the owner enters it). */
+  pickupTripCents?: number | null;
+  /** Free shipping from this order size, in cents. Optional. */
+  freeShippingThresholdCents?: number | null;
 }
 
 export interface MoneySettings {
   thresholds: Thresholds;
-  stores: StoreSettings[];
-  machines: MachineSettings[];
-  defaultMachineId: string;
-  divisorKind: DivisorKind;
+  stores: readonly StoreInput[];
+  machines?: readonly MachineInput[];
+  defaultMachineId?: string;
 }
 
-const DEFAULT_FEES: Required<Fees> = Object.freeze({ cardFeeBps: 600, cardFixedCents: 0, cashlessShareBps: 10000, commissionBps: 0, shrinkBps: 0 });
-
-/**
- * ASSUMPTION (owner can overrule, all editable in settings, none hard-coded in the math):
- * - D1: only Sam's Club is a held membership. Membership fees are unverified placeholders (Sam's Club 5000 = $50, Costco 6500, BJs 6000): the owner confirms them.
- * - D2: two machines, Seminole (1% surtax) and Orange (1/2% surtax); county rates unconfirmed (DR-15DSS), so divisorConfirmed is false.
- * - D3: card fee 6%, cashless 100%, commission 0%, shrink 0%.
- * - D10 and D11: thresholds from DEFAULT_THRESHOLDS.
- * - Resale certificate: not assumed used at any store (a purchase tax of 0 applies unless a price record gives one).
- * - Store-run cost (pickupTripCents): 0 until the owner enters a figure.
- * - The default machine is Seminole (lower divisor gives the lower profit, so the cautious choice).
- */
-export const DEFAULT_MONEY_SETTINGS: MoneySettings = {
-  thresholds: { ...DEFAULT_THRESHOLDS },
-  stores: [
-    { name: 'Sams Club', membershipName: "Sam's Club", membershipFeeAnnualCents: 5000, membershipHeld: true, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'Costco', membershipName: 'Costco', membershipFeeAnnualCents: 6500, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'BJs', membershipName: "BJ's", membershipFeeAnnualCents: 6000, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'Walmart', membershipName: null, membershipFeeAnnualCents: null, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'Amazon', membershipName: null, membershipFeeAnnualCents: null, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'Target', membershipName: null, membershipFeeAnnualCents: null, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'Publix', membershipName: null, membershipFeeAnnualCents: null, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'Vistar', membershipName: null, membershipFeeAnnualCents: null, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-    { name: 'Other', membershipName: null, membershipFeeAnnualCents: null, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null },
-  ],
-  machines: [
-    { id: 'seminole', name: 'Seminole machine', county: 'Seminole', surtaxBps: DEFAULT_COUNTY_SURTAX_BPS.seminole, divisor: '1.0726', divisorConfirmed: false, fees: { ...DEFAULT_FEES } },
-    { id: 'orange', name: 'Orange machine', county: 'Orange', surtaxBps: DEFAULT_COUNTY_SURTAX_BPS.orange, divisor: '1.0686', divisorConfirmed: false, fees: { ...DEFAULT_FEES } },
-  ],
-  defaultMachineId: 'seminole',
-  divisorKind: 'food',
-};
-
-/** "Sams Club", "Sam's Club" and "SAMS CLUB" are the same store. */
+/** "Sams Club", "Sam's Club" and "sams-club" are the same store. */
 export const normalizeStore = (name: unknown): string => String(name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-const OTHER_STORE: StoreSettings = Object.freeze({
-  name: 'Other', membershipName: null, membershipFeeAnnualCents: null, membershipHeld: false, usesResaleCertificate: false, pickupTripCents: 0, freeShippingThresholdCents: null,
-});
+const UNKNOWN_STORE: StoreInput = Object.freeze({ id: 'Other', membershipName: null, membershipHeld: false, membershipAnnualFeeCents: null, usesResaleCertificate: false });
 
-/** Store settings by name (case and punctuation ignored). An unknown store gets the "Other" defaults, never a held membership. */
-export function findStore(settings: Pick<MoneySettings, 'stores'>, name: string): StoreSettings {
+/** Store settings by name (case and punctuation ignored). An unknown store gets no membership, never a held one. */
+export function findStore(settings: Pick<MoneySettings, 'stores'>, name: string): StoreInput {
   const key = normalizeStore(name);
-  return settings.stores.find((s) => normalizeStore(s.name) === key) ?? OTHER_STORE;
+  return settings.stores.find((s) => normalizeStore(s.id) === key || (s.label != null && normalizeStore(s.label) === key)) ?? UNKNOWN_STORE;
 }
 
 /** The machine with this id, else the default machine, else the first one. */
-export function findMachine(settings: Pick<MoneySettings, 'machines' | 'defaultMachineId'>, id?: string | null): MachineSettings {
+export function findMachine<M extends MachineInput>(settings: { machines: readonly M[]; defaultMachineId?: string }, id?: string | null): M {
   const m = settings.machines.find((x) => x.id === id) ?? settings.machines.find((x) => x.id === settings.defaultMachineId) ?? settings.machines[0];
   if (!m) throw new RangeError('settings have no machines');
   return m;
 }
 
-/** The divisor for a machine: its own string if set, else the table value for its county surtax. */
-export function machineDivisor(machine: Pick<MachineSettings, 'divisor' | 'surtaxBps'>, kind: DivisorKind = 'food'): string {
-  return machine.divisor ?? divisorFor(machine.surtaxBps, kind);
+/** The divisor for a machine: its own string for food, else the table value for its county surtax. */
+export function machineDivisor(machine: Pick<MachineInput, 'divisor' | 'surtaxBps'>, kind: DivisorKind = 'food'): string {
+  if (kind === 'food' && machine.divisor != null) return machine.divisor;
+  return divisorFor(machine.surtaxBps, kind);
+}
+
+/** Fee settings of a machine (flat fields first, then a nested `fees` object, else the D3 defaults). */
+export function machineFees(m: MachineInput): Required<Fees> {
+  const pick = (k: keyof Fees, d: number) => m[k] ?? m.fees?.[k] ?? d;
+  return {
+    cardFeeBps: pick('cardFeeBps', DEFAULT_CARD_FEE_BPS), cardFixedCents: pick('cardFixedCents', 0),
+    cashlessShareBps: pick('cashlessShareBps', 10000), commissionBps: pick('commissionBps', 0), shrinkBps: pick('shrinkBps', 0),
+  };
 }
 
 // ===========================================================================
@@ -445,9 +428,11 @@ export interface DealInput {
   freeShippingThresholdCents?: number | null;
   /** Cost of the store run, shared by units; overrides the store setting. */
   pickupTripCents?: number | null;
+  /** Free shipping only inside a qualifying order (the stored flag; the warning free_shipping_needs_order). */
+  freeShippingOnlyInOrder?: boolean;
 }
 
-export interface ProductInput { id?: string; name?: string; vendPriceCents?: number | null }
+export interface ProductInput { id?: string; name?: string; vendPriceCents?: number | null; taxKind?: DivisorKind }
 
 export type Blocked = 'needs_pack_count' | 'needs_price' | 'bad_data';
 
@@ -456,6 +441,8 @@ export interface MembershipView { required: boolean; name: string | null; annual
 export interface ProfitView extends ProfitResult { band: MarginBand }
 
 export interface DealView {
+  /** The record the numbers were computed from (as given). */
+  deal: DealInput;
   id: string | null;
   productId: string | null;
   productName: string | null;
@@ -483,10 +470,13 @@ export interface DealView {
   freeShippingOnlyInOrder: boolean;
   /** Cost per unit for this item alone, hundredths of a cent. Null when blocked. */
   costPerUnitHc: number | null;
-  /** Cost per unit inside an order that qualifies for free shipping (store has a threshold). Null otherwise. */
+  /** Cost per unit inside an order that qualifies for free shipping (shipping 0). Null when the deal has no such rule. */
   costPerUnitInOrderHc: number | null;
   vendCents: number | null;
   profit: ProfitView | null;
+  /** Shortcuts for profit.profitHc and profit.marginBps (null when there is no machine price). */
+  profitHc: number | null;
+  marginBps: number | null;
   profitInOrder: ProfitView | null;
   breakEvenVendCents: number | null;
   targetVendCents: number | null;
@@ -499,12 +489,12 @@ export interface DealView {
 
 const isPickupLike = (f: Fulfillment | undefined) => f === 'pickup' || f === 'in_store_only';
 
-function membershipOf(deal: Pick<DealInput, 'membershipRequired' | 'membershipName'>, store: StoreSettings): MembershipView {
+function membershipOf(deal: Pick<DealInput, 'membershipRequired' | 'membershipName'>, store: StoreInput): MembershipView {
   return {
     required: deal.membershipRequired === true,
     name: deal.membershipName || store.membershipName || null,
-    annualFeeCents: store.membershipFeeAnnualCents,
-    held: store.membershipHeld,
+    annualFeeCents: store.membershipAnnualFeeCents ?? null,
+    held: store.membershipHeld === true,
   };
 }
 
@@ -516,28 +506,32 @@ function membershipOf(deal: Pick<DealInput, 'membershipRequired' | 'membershipNa
  * A record that can't be computed (no pack count, no price, bad numbers) comes back with
  * `blocked` set and null money, never a thrown error, so one bad record can't break a list.
  */
-export function dealView(deal: DealInput, product: ProductInput | null | undefined, machine: MachineSettings, settings: Pick<MoneySettings, 'thresholds' | 'stores' | 'divisorKind'>, now: Date = new Date()): DealView {
+export function dealView(deal: DealInput, product: ProductInput | null | undefined, machine: MachineInput, settings: Pick<MoneySettings, 'thresholds' | 'stores'>, now: Date = new Date()): DealView {
   const store = findStore(settings, deal.store);
   const fulfillment: Fulfillment = deal.fulfillment ?? 'unknown';
-  const divisor = machineDivisor(machine, settings.divisorKind ?? 'food');
+  const fees = machineFees(machine);
+  let divisor = '';
+  let divisorError = false;
+  try { divisor = machineDivisor(machine, product?.taxKind === 'other' ? 'other' : 'food'); } catch { divisorError = true; }   // a machine with no county rate
   const vendCents = isInt(product?.vendPriceCents, 1) ? product!.vendPriceCents as number : null;
   const view: DealView = {
-    id: deal.id ?? null, productId: deal.productId ?? product?.id ?? null, productName: deal.productName ?? product?.name ?? null,
+    deal, id: deal.id ?? null, productId: deal.productId ?? product?.id ?? null, productName: deal.productName ?? product?.name ?? null,
     store: deal.store, url: deal.url ?? null, source: deal.source ?? null, status: deal.status ?? null, sample: deal.sample === true,
     fulfillment, checkedAt: deal.checkedAt ?? null, dealEnds: deal.dealEnds ?? null,
-    machineId: machine.id, county: machine.county, divisorConfirmed: machine.divisorConfirmed === true,
+    machineId: machine.id, county: machine.county ?? '', divisorConfirmed: machine.divisorConfirmed === true,
     salePriceCents: deal.salePriceCents ?? null, regularPriceCents: deal.regularPriceCents ?? null,
     packPriceCents: null, percentOffBps: null, unitsPerPack: deal.unitsPerPack ?? null,
     shippingCents: null, costIncludesShipping: false, freeShippingThresholdCents: null, freeShippingOnlyInOrder: false,
-    costPerUnitHc: null, costPerUnitInOrderHc: null, vendCents, profit: null, profitInOrder: null,
+    costPerUnitHc: null, costPerUnitInOrderHc: null, vendCents, profit: null, profitHc: null, marginBps: null, profitInOrder: null,
     breakEvenVendCents: null, targetVendCents: null, maxCostHcForTarget: null,
     membership: membershipOf(deal, store), warnings: [], blocked: null,
   };
   if (!isInt(deal.unitsPerPack, 1)) {
     view.blocked = 'needs_pack_count';
-    view.warnings = warnings({ unitsPerPack: deal.unitsPerPack }, { vendCents, divisor, divisorConfirmed: machine.divisorConfirmed, fees: machine.fees }, settings.thresholds, now);
+    view.warnings = warnings({ unitsPerPack: deal.unitsPerPack }, { vendCents, divisor, divisorConfirmed: machine.divisorConfirmed, fees }, settings.thresholds, now);
     return view;
   }
+  if (divisorError) { view.blocked = 'bad_data'; return view; }
   try {
     const units = deal.unitsPerPack;
     const pack = packPriceCents(deal);
@@ -560,19 +554,21 @@ export function dealView(deal: DealInput, product: ProductInput | null | undefin
 
     // Free-shipping threshold: show the cost alone and inside a qualifying order.
     const threshold = deal.freeShippingThresholdCents ?? store.freeShippingThresholdCents ?? null;
+    if (threshold != null && !isInt(threshold)) throw new RangeError('freeShippingThresholdCents must be whole cents >= 0');
     view.freeShippingThresholdCents = threshold;
     const shipped = !isPickupLike(fulfillment);
     const alonePays = !shipKnown || shipAlone > 0;
-    if (threshold != null && shipped && alonePays) {
-      view.freeShippingOnlyInOrder = pack - coupon < threshold;
-      view.costPerUnitInOrderHc = landedCostPerUnit([line], 0, 0)[0];
-    }
+    // Free shipping applies only inside an order when the record says so (stored flag) or the order is below the threshold.
+    const onlyInOrder = shipped && alonePays && (deal.freeShippingOnlyInOrder === true || (threshold != null && pack - coupon < threshold));
+    view.freeShippingOnlyInOrder = onlyInOrder;
+    if (shipped && (onlyInOrder || (threshold != null && alonePays))) view.costPerUnitInOrderHc = landedCostPerUnit([line], 0, 0)[0];
 
-    const fees = machine.fees;
     if (vendCents != null) {
       const base = { ...fees, divisor, vendCents };
       const p = profitPerItem({ ...base, costHc });
       view.profit = { ...p, band: marginBand(p, settings.thresholds) };
+      view.profitHc = p.profitHc;
+      view.marginBps = p.marginBps;
       if (view.costPerUnitInOrderHc != null) {
         const pi = profitPerItem({ ...base, costHc: view.costPerUnitInOrderHc });
         view.profitInOrder = { ...pi, band: marginBand(pi, settings.thresholds) };
@@ -585,11 +581,11 @@ export function dealView(deal: DealInput, product: ProductInput | null | undefin
     view.warnings = warnings({
       unitsPerPack: units, salePriceCents: deal.salePriceCents, regularPriceCents: deal.regularPriceCents, costPerUnitHc: costHc,
       costIncludesShipping: shipKnown, membershipRequired: deal.membershipRequired === true, source: deal.source, status: deal.status,
-      checkedAt: deal.checkedAt, freeShippingOnlyInOrder: view.freeShippingOnlyInOrder,
+      checkedAt: deal.checkedAt, freeShippingOnlyInOrder: onlyInOrder,
     }, { vendCents, divisor, divisorConfirmed: machine.divisorConfirmed, fees }, settings.thresholds, now);
   } catch (e) {
     if (!(e instanceof RangeError)) throw e;
-    return { ...view, blocked: 'bad_data', costPerUnitHc: null, costPerUnitInOrderHc: null, profit: null, profitInOrder: null,
+    return { ...view, blocked: 'bad_data', costPerUnitHc: null, costPerUnitInOrderHc: null, profit: null, profitHc: null, marginBps: null, profitInOrder: null,
       breakEvenVendCents: null, targetVendCents: null, maxCostHcForTarget: null, warnings: [] };
   }
   return view;
@@ -617,8 +613,11 @@ export function rankDeals<T extends Pick<DealView, 'costPerUnitHc' | 'costInclud
 // Best trip
 // ---------------------------------------------------------------------------
 
-/** One item on the restock list. qty = SELLABLE UNITS the owner needs (ASSUMPTION: units, not packs); whole packs are bought. */
-export interface RestockItem { productId: string; qty: number }
+/**
+ * One item on the restock list: a favorite with a quantity (a `Watch` fits). `restockQty` is SELLABLE UNITS
+ * (types.ts: "whole units wanted for the next trip"), not packs; whole packs are bought. `qty` is accepted as an alias.
+ */
+export interface RestockItem { productId: string; restockQty?: number; qty?: number }
 
 export interface TripLine {
   productId: string;
@@ -679,7 +678,7 @@ export interface TripResult {
 interface Candidate { deal: DealInput; line: TripLine }
 
 /** The usable deal for one product at one store: whole packs for the quantity, cheapest line first. */
-function candidateFor(deals: DealInput[], item: RestockItem, store: StoreSettings): Candidate | null {
+function candidateFor(deals: readonly DealInput[], item: { productId: string; qty: number }, store: StoreInput): Candidate | null {
   let best: Candidate | null = null;
   for (const deal of deals) {
     if (!isInt(deal.unitsPerPack, 1)) continue;
@@ -702,7 +701,7 @@ function candidateFor(deals: DealInput[], item: RestockItem, store: StoreSetting
   return best;
 }
 
-function buildStop(storeName: string, store: StoreSettings, cands: Candidate[], listProductIds: string[], excludedReason: TripStop['excludedReason']): TripStop {
+function buildStop(storeName: string, store: StoreInput, cands: Candidate[], listProductIds: string[], excludedReason: TripStop['excludedReason']): TripStop {
   const lines = cands.map((c) => c.line);
   const itemsCents = lines.reduce((s, l) => s + l.lineCents, 0);
   // Shipping applies to the lines that are not picked up.
@@ -728,7 +727,8 @@ function buildStop(storeName: string, store: StoreSettings, cands: Candidate[], 
     lines, itemsCents, shippingCents: ship, shippingUnknown, freeShippingApplied, tripCents,
     cashCents, totalCents: cashCents + tripCents,
     membership: {
-      required: lines.some((l) => l.membershipRequired), name: store.membershipName, annualFeeCents: store.membershipFeeAnnualCents, held: store.membershipHeld,
+      required: lines.some((l) => l.membershipRequired),
+      name: store.membershipName ?? (cands.map((c) => c.deal.membershipName).find((n) => !!n) || null), annualFeeCents: store.membershipAnnualFeeCents ?? null, held: store.membershipHeld === true,
     },
     unconfirmedLines: cands.filter((c) => c.deal.source === 'agent_lead' && c.deal.status !== 'confirmed').length,
     sampleLines: lines.filter((l) => l.sample).length,
@@ -750,14 +750,15 @@ export function bestTrip(
   latestByProduct: Readonly<Record<string, readonly DealInput[]>>,
   settings: Pick<MoneySettings, 'stores'>,
 ): TripResult {
-  for (const r of restock) {
+  const items = restock.map((r) => {
     if (typeof r.productId !== 'string' || r.productId === '') throw new RangeError('restock productId must be a non-empty string');
-    if (!isInt(r.qty)) throw new RangeError('restock qty must be a whole number >= 0');
-  }
-  const list = restock.filter((r) => r.qty > 0);
-  const listIds = [...new Set(list.map((r) => r.productId))];
-  const wanted = new Map<string, RestockItem>();
-  for (const r of list) { const prev = wanted.get(r.productId); wanted.set(r.productId, prev ? { productId: r.productId, qty: prev.qty + r.qty } : r); }
+    const qty = r.restockQty ?? r.qty;
+    if (!isInt(qty)) throw new RangeError('restock quantity must be a whole number >= 0');
+    return { productId: r.productId, qty };
+  }).filter((r) => r.qty > 0);              // quantity 0 = a favorite, not on the restock list
+  const listIds = [...new Set(items.map((r) => r.productId))];
+  const wanted = new Map<string, { productId: string; qty: number }>();
+  for (const r of items) { const prev = wanted.get(r.productId); wanted.set(r.productId, prev ? { productId: r.productId, qty: prev.qty + r.qty } : r); }
 
   // Group the deals by store (case and punctuation ignored), keeping the first spelling seen.
   const storeNames = new Map<string, string>();
@@ -771,16 +772,18 @@ export function bestTrip(
   const everCovered = new Set<string>();
   for (const [key, name] of storeNames) {
     const store = findStore(settings, name);
-    const all: Candidate[] = [];
+    const all: Candidate[] = [];       // best line per product, memberships ignored
+    const usable: Candidate[] = [];    // best line per product the owner can buy today
+    const needsMembership = (d: DealInput) => d.membershipRequired === true && store.membershipHeld !== true;
     for (const id of listIds) {
       const deals = (latestByProduct[id] ?? []).filter((d) => normalizeStore(d.store) === key);
-      const c = candidateFor(deals, wanted.get(id)!, store);
-      if (c) all.push(c);
+      const a = candidateFor(deals, wanted.get(id)!, store);
+      if (a) all.push(a);
+      const u = candidateFor(deals.filter((d) => !needsMembership(d)), wanted.get(id)!, store);
+      if (u) usable.push(u);
     }
-    if (!all.length) continue;
-    const usable = all.filter((c) => !(c.line.membershipRequired && !store.membershipHeld));
     if (usable.length) { stops.push(buildStop(name, store, usable, listIds, null)); usable.forEach((c) => everCovered.add(c.line.productId)); }
-    if (usable.length < all.length) excluded.push(buildStop(name, store, all, listIds, 'membership_not_held'));
+    if (all.some((c) => needsMembership(c.deal))) excluded.push(buildStop(name, store, all, listIds, 'membership_not_held'));
   }
   const rank = (a: TripStop, b: TripStop) =>
     b.covered - a.covered

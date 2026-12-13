@@ -12,6 +12,81 @@
 | PWA | Lighthouse / Chrome DevTools Application panel, and real phones | Manifest valid (192 + 512 icons, `start_url`, `display`), service worker registers, install on Android Chrome and iOS Safari (Share → Add to Home Screen), push permission only after tap, push received when installed |
 | Security | Unit tests + manual checklist | Path policy and content checks (attack cases in the auth test plan below), CSRF (wrong Origin rejected), no secret in any built asset or function source (CI secret scan below), CSP and the other headers present |
 
+## This build's test matrix (Wave 1 harness, Quinn, 2026-12-13)
+
+Everything runs locally with mocks (Supabase, Anthropic, GitHub): no live call, no spend.
+
+| Layer | Command | Where | Status after Wave 1 |
+|---|---|---|---|
+| Unit and API | `npm test` (`vitest run`) | `tests/unit`, `tests/api` | route-coverage and no-data-import are in; both go green when the Wave 1 functions exist |
+| Harness self-test | `npx playwright test --project=harness` | `tests/e2e/helpers/harness.selftest.spec.ts` | 22 of 22 pass, no app needed |
+| End to end | `npm run dev -- --port-base 9500`, then `npm run test:e2e` | `tests/e2e/*.spec.ts` | specs are written in Wave 2 |
+| Typecheck | `npm run typecheck` | all `.ts` | includes the harness |
+| Real devices | by hand, checklist below | iPhone, Android | before each release |
+
+**Playwright projects** (Chromium only; the cloud container has no WebKit). `playwright.config.ts`:
+
+| Project | Size and settings | Runs |
+|---|---|---|
+| `iphone-390` | 390×844, iPhone UA, touch, mobile | every spec (the main phone) |
+| `phone-320` | 320×568 (smallest width, doc 07 "Motion and zoom") | tests tagged `@layout` |
+| `pixel-7` | Pixel 7 preset (412×839) | tests tagged `@layout` |
+| `phone-dark` | 390×844, `colorScheme: dark`, `reducedMotion: reduce` | tests tagged `@layout` |
+| `desktop` | 1280×800 | every spec |
+| `preflight` | none | runs first; fails with one clear message if the app or `/api/me` (401) doesn't answer |
+| `harness` | stub server on port base + 99 | the helpers' own self-test |
+
+Tag a test `@layout` (in its title or `{ tag: '@layout' }`) when it must hold at every size: no sideways
+scroll, tap targets, axe, 200% text. Flows and API checks stay untagged. Settings: trace off (use `--trace on` only to
+debug), screenshots on failure, 1 worker (one server, one set of stores; raise `E2E_WORKERS` only
+with unique data per test), `outputDir` is `test-results/pw` so the builders' `test-results/screens/` is never wiped.
+
+**Environment:** `E2E_PORT_BASE` (default 9500; Leo 9100, Nora 9200, Otto 9300, Kai 9400), `E2E_BASE_URL`
+(a deploy preview), `E2E_START_SERVER=1` (Playwright starts `node scripts/dev.mjs --port-base N`),
+`E2E_{SUPABASE,ANTHROPIC,GITHUB}_MOCK_URL`, `E2E_OWNER_*` / `E2E_USER_*` (email, password, TOTP secret),
+`EXPECT_ALL_ROUTES=1` (route-coverage then also requires the Wave 2 functions; set it for the Wave 3 run).
+
+**Helpers** (`tests/e2e/helpers/`). Specs import `{ test, expect }` from `./helpers/fixtures.ts`.
+- `fixtures.ts`: `ownerPage` (super_admin, authenticator step done, `aal2`), `userPage` (role `user`),
+  `anonPage`, and `page`. The login runs once per worker. Every page fails its test on a page error, a
+  CSP violation or a `console.error` (allow one with `test.use({ allowedConsole: [/regex/] })`).
+- `auth.ts`: `login`, `logout`, `whoAmI`, and `apiAs(context, baseURL, path, { method, body, origin })`
+  for API checks with the context's cookies and a same-site `Origin` (pass `origin: null` to send none).
+- `axe.ts`: `expectNoAxeViolations(page, { include, exclude, disable })`: WCAG 2.0, 2.1 and 2.2 A and AA tags. A
+  `disable` entry must carry a written reason.
+- `layout.ts`: `expectNoHorizontalScroll`, `expectTapTargets(page, 44)` (24 is the WCAG floor), `smallTargets`,
+  `setTextScale(page, 2)` (root font size to 200%; only rem-based CSS follows it, so the app's CSS must use `rem`).
+- `totp.ts` (RFC 6238, verified with the RFC vectors), `users.ts`, `env.ts`.
+
+**Traps found while building the harness** (each has a self-test):
+1. With `isMobile`, Chromium grows `window.innerWidth` to the width of wide content (916 on a 390 px phone), so
+   a check against `innerWidth` passes every page that scrolls sideways. `horizontalOverflow` compares with the
+   viewport size instead.
+2. `devices['iPhone 13']` and `devices['iPhone SE']` say `defaultBrowserType: 'webkit'`, and iPhone 13's viewport is
+   390×664, not 390×844. The config forces Chromium and the sizes.
+3. Playwright empties its `outputDir` on every run. The default `test-results/` would delete the screenshots in `test-results/screens/`.
+4. Secure and `__Host-` cookies work on `http://localhost` in Chromium and in the Playwright cookie jar, so the login
+   helper and saved sessions work without HTTPS. Page script can't read the HttpOnly cookie (checked).
+
+**Structure tests in `npm test`:**
+- `tests/unit/route-coverage.test.ts`: every file in `netlify/functions/` is `.mts`, its default export is
+  `guarded(...)` or `publicRoute(...)` imported from `./_lib/auth`, and the exported function carries the tag. `publicRoute`
+  is allowed only in `auth-*.mts` and needs `config.rateLimit`. A business route may not ask for `need: 'user'`; `source: 'bearer'`
+  is allowed only in `deal-search-run` and `alert-send`; `stepUp` only in `proposal-approve`; paths sit under `/api/`, with
+  no catch-all and no two functions on one path; all Wave 1 files and contract paths exist. A stray `.js` or folder in
+  `netlify/functions/` fails, because Netlify would deploy it as an unguarded function. To open another public
+  route, record the reason in the ADR and add the file to `PUBLIC_FILES` in the test.
+- `tests/unit/no-data-import.test.ts`: nothing under `netlify/` imports or reads `data/`, and no `data/*.json` holds a sample
+  flag, a price or a check date (sample data stays in `tests/fixtures` and local stores).
+
+**Real-device checklist (before each release, owner present when possible).** Record the date, device, OS and result.
+- iPhone (Safari 16.4+): Share → Add to Home Screen, opens standalone; airplane mode shows the last saved deals and the
+  offline banner; "Turn on price alerts" asks only after the tap; a test push arrives on the installed app; log out, go offline, no cached business data.
+- Android (Chrome): install prompt or menu install; offline as above; push; the back button leaves modals and sheets cleanly.
+- VoiceOver (iPhone) and TalkBack (Android): find a deal (cost per unit and profit are read as words), add a price, set an alert,
+  open the Console, read a diff (`+`/`−` announced as added/removed), Approve with the code.
+- Text size at the largest Dynamic Type / font scale, and 320 px width: nothing is cut off.
+
 ### Auth test plan (Supabase Auth, ADR 0003)
 
 Owner: qa-engineer (Quinn), with Nora. No test calls a live Supabase project

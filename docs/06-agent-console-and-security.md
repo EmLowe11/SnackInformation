@@ -25,17 +25,30 @@ name: deal-scout
 description: Finds current snack and drink deals near Sanford, FL and reports them with links.
 model: opus
 effort: medium
-personality: Thrifty, upbeat bargain hunter who always shows the math.
+display_name: Deal Scout             # console-only
+personality: Thrifty, upbeat bargain hunter who always shows the math.   # console-only
 console_tools: [web_search]          # console-only; allowed: web_search, propose_change
+knowledge: knowledge/deal-scout      # console-only (ADR 0004)
 ---
 You are Deal Scout for Royal Replenish ...
 ```
 
+- **Console-only frontmatter fields (four):** `display_name`, `personality`,
+  `console_tools` and `knowledge`. Claude Code ignores all four; the Console
+  reads them. `knowledge` names the agent's folder (`knowledge/<folder>`;
+  Jade's is `knowledge/jade`).
 - **Build step** (`scripts/build-agents.mjs`, run in the Netlify build): read
   `.claude/agents/**/*.md`, parse frontmatter, write
-  `netlify/functions/_generated/agents.json`. Agents change only through
+  `netlify/functions/_generated/agents.json` (git-ignored, never in `dist/`).
+  Agents change only through
   commits, and every commit redeploys, so build-time generation is always in
   sync and needs no GitHub call at runtime.
+- **System prompt** (ADR 0004 §3, ASSUMPTION until the owner confirms the
+  build plan's §0): the agent body, then the `SKILL.md` text of each
+  preloaded skill, then the text files in its knowledge folder (`.md`,
+  `.mjs`, `.sql`, `.json`, sorted by path, each under its path; no PDF or
+  PNG). Cap 120 KB per agent: over it, the build fails (never a silent
+  truncation). Sent with prompt caching on the system block.
 - **Model mapping** (console only; Claude Code keeps its own behavior): each
   alias (`opus`, `sonnet`, `haiku`, `fable`) maps to one model ID in a single
   table in server code (`_lib/claude.ts`), not in docs or agent files.
@@ -47,8 +60,16 @@ You are Deal Scout for Royal Replenish ...
   console gives an agent only what `console_tools` grants, from a fixed set:
   `web_search` (server tool) and `propose_change` (client tool, below).
   **No agent gets both** (see prompt injection, §6).
-- `GET /api/agents` returns public fields only (name, description, model,
-  personality, tools), to a `super_admin` only. The system prompt stays server-side.
+- `GET /api/agents` returns public fields only (name, display name,
+  description, model, personality, tools, knowledge folder name), to a
+  `super_admin` only. The system prompt stays server-side.
+- **Console routes (v1, all `super_admin` at `aal2`):** `GET /api/agents`,
+  `POST /api/agents/:name/chat` (stream), `GET /api/proposals[/:id]` (with
+  the diff against `baseSha`), `POST /api/proposals/:id/approve` (§3),
+  `POST /api/proposals/:id/reject` (Origin check; `pending` → `rejected` with
+  `onlyIfMatch`), `GET /api/usage` (spend today and this month, from the
+  `usage` store). Shapes: `Proposal` and `Conversation` in
+  `netlify/functions/_lib/types.ts`.
 
 ## 2. Chat
 
@@ -58,7 +79,9 @@ You are Deal Scout for Royal Replenish ...
   (from frontmatter, default `medium`), server-side refusal fallback, check
   `stop_reason`. If a turn returns `pause_turn` (web search), resume up to N
   times within the time budget, else end with "continue?" for the owner.
-- Conversation history is stored **server-side** in Blobs per conversation
+- Conversation history is stored **server-side** in the `conversations`
+  Blobs store, key `c/{userId}/{conversationId}` (strong; `onlyIfNew`, then
+  `onlyIfMatch` per turn; a lost race answers 409; ADR 0004 §4),
   and appended unchanged each turn (current models require earlier assistant
   content, including thinking and search-result blocks, to be sent back
   exactly). Cap conversation length (e.g. 30 turns) and start a new one
@@ -310,7 +333,8 @@ the only wall.
 ## Open follow-ups from the security re-review (2026-12-13)
 
 Not blockers while nothing is built; each must be done before the part it
-names is built.
+names is built. Status updated 2026-12-13 (Wave 1 of the v1 build); the
+others are checked in Wave 3.
 
 | ID | Before building | Fix |
 |---|---|---|
@@ -323,4 +347,4 @@ names is built.
 | N29 | Approve | Approve request carries the TOTP code and the function verifies it for that request only |
 | S31 | Any function using Blobs | Unit tests: only `_lib/blobs.ts` imports `@netlify/blobs`; `openStore` picks the right store for production, deploy-preview, branch-deploy, `dev` and a missing context |
 | S32 | First PR with build or function changes | Widen the Q26 no-preview-before-review gate to `netlify/**`, `netlify.toml`, `package.json`, lockfiles and `scripts/**` |
-| N30 | — | Build the fake `ghp_` test value at runtime in path-allowlist.mjs |
+| N30 | — | **Done (2026-12-13, Felix):** the fake `ghp_` test value is built at runtime in `knowledge/security-expert/examples/path-allowlist.mjs` (checked by Iris: the example passes 79 path and 19 content cases) |

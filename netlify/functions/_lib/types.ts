@@ -15,6 +15,8 @@
 // This file holds types and a few constant lists only: no logic, no imports
 // with side effects (erasable TypeScript, runs under Node type stripping).
 
+import type { DealInput, MoneySettings, Thresholds } from "./money.ts";
+
 // ---------------------------------------------------------------------------
 // Scalars
 // ---------------------------------------------------------------------------
@@ -33,12 +35,12 @@ export type IsoTime = string;
 export type Id = string;
 /** Verified JWT `sub` (a UUID). Never a request field. */
 export type UserId = string;
-/** Store slug from settings, e.g. `sams-club`. Pattern: STORE_ID_PATTERN. Used in Blobs keys. */
+/**
+ * Store name as the one deal format writes it ("Sams Club", "Costco", "Other").
+ * It is `StoreSetting.name` and the `submit_deals` enum value. In Blobs keys use
+ * `normalizeStore(name)` from money.ts ("samsclub"), never the raw name.
+ */
 export type StoreId = string;
-/** County slug from settings, e.g. `seminole`, `orange`. */
-export type CountyId = string;
-
-export const STORE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 // ---------------------------------------------------------------------------
 // Blobs stores (ADR 0001 as amended by ADR 0004). `_lib/blobs.ts` opens them.
@@ -83,7 +85,7 @@ export const DEAL_SOURCES: readonly DealSource[] = ["owner", "receipt", "agent_l
 export type DealStatus = "unconfirmed" | "confirmed";
 
 export interface Deal {
-  /** Server-made. Also the `{isoTime}-{rand6}` tail is in the history key, not here. */
+  /** Server-made (`crypto.randomUUID()`). The history key adds `{isoTime}-{rand6}`. */
   id: Id;
   productId: Id;
   /** Plain text. */
@@ -109,6 +111,10 @@ export interface Deal {
   membershipName: string;
   /** Free shipping only inside a qualifying order (warning free_shipping_needs_order, Q25). */
   freeShippingOnlyInOrder: boolean;
+  /** Owner or receipt entries only (money.ts); null for agent leads. */
+  couponCents: Cents | null;
+  /** Purchase tax per pack; ignored when the store uses a resale certificate. Null for agent leads. */
+  purchaseTaxCents: Cents | null;
   /** Server, from money.ts: (pack price + shipping) / units, in Hc. */
   costPerUnitHc: Hc;
   /** Server: false when shipping is unknown. */
@@ -127,40 +133,12 @@ export interface Deal {
   sample: boolean;
 }
 
-/** Computed fields for one deal at one machine (`money.ts` `dealView`). Never stored; never trusted from a client. */
-export interface DealView {
-  deal: Deal;
-  packPriceCents: Cents | null;
-  percentOffBps: Bps | null;
-  costPerUnitHc: Hc;
-  costIncludesShipping: boolean;
-  /** Null when the product has no machine price yet. */
-  profitHc: Hc | null;
-  marginBps: Bps | null;
-  machineId: Id;
-  warnings: Warning[];
-}
-
-export interface Warning {
-  code: WarningCode;
-  /** Plain text. */
-  text: string;
-}
-
-/** D11's list as rebuilt in docs/03 plus Q25's 12th code (owner to confirm). */
-export type WarningCode =
-  | "needs_pack_count"
-  | "sale_above_regular"
-  | "unconfirmed_lead"
-  | "shipping_unknown"
-  | "membership_required"
-  | "divisor_unconfirmed"
-  | "stale_price"
-  | "loss"
-  | "margin_red"
-  | "margin_below_target"
-  | "cogs_over_half"
-  | "free_shipping_needs_order";
+/**
+ * Computed fields (`DealView`), warnings and thresholds are defined once, in
+ * money.ts (Morgan), and re-exported here. They are never stored and never
+ * trusted from a client.
+ */
+export type { DealView, Warning, WarningCode, Thresholds, MarginBand } from "./money.ts";
 
 // ---------------------------------------------------------------------------
 // Products. Store `products`: `p/{productId}`.
@@ -195,34 +173,44 @@ export interface Product {
 
 // ---------------------------------------------------------------------------
 // Settings. Store `settings`, one key `settings` (strong, onlyIfMatch with retry).
-// Never budgets (env vars, D5). Never the store-domain allow-list (server code).
+// Never budgets (env vars, D5). Never the store-domain allow-list (server code, stores.ts).
+// This is the one canonical shape: settings.ts (Leo) stores and validates it,
+// money.ts (Morgan) reads it. A Settings value must be usable wherever money.ts
+// expects MoneySettings (type check at the end of this file). settings.ts
+// AppSettings should become an alias of this type (handoff to Leo).
 // ---------------------------------------------------------------------------
 
 export interface StoreSetting {
+  /** Deal-format store name and the store's identity ("Sams Club"). Unique by normalizeStore(). */
   id: StoreId;
-  /** Display name, e.g. "Sam's Club". */
-  name: string;
-  /** Home page link shown in the UI (https), or null. */
-  homeUrl: string | null;
-  /** Name of the membership this store requires, or null. */
+  /** Display name ("Sam's Club"). Plain text. */
+  label: string;
+  /** Membership this store needs, or null when none. */
   membershipName: string | null;
   /** D1: only Sam's Club is held today. */
   membershipHeld: boolean;
-  /** Annual fee, shown separately, never in cost per unit (D9). */
-  membershipFeeCents: Cents | null;
-  enabled: boolean;
+  /** Yearly fee, shown on its own line, never in cost per unit (D9). */
+  membershipAnnualFeeCents: Cents | null;
+  /** The owner shows an Annual Resale Certificate here, so purchase tax is 0. */
+  usesResaleCertificate: boolean;
+  /** Cost of a store run, shared by units; 0 until the owner enters one. */
+  pickupTripCents: Cents;
+  /** Order size that ships free, or null. */
+  freeShippingThresholdCents: Cents | null;
 }
 
-export interface CountySetting {
-  id: CountyId;
+/** One machine (D2), fees flat on the record. One county each; the divisor is stored, not derived at read time. */
+export interface Machine {
+  id: Id;
   name: string;
+  /** County key ("seminole", "orange"). */
+  county: string;
   /** County surtax in bps (Orange 50, Seminole 100: ASSUMPTION until checked on DR-15DSS). */
   surtaxBps: Bps;
+  /** Florida vending divisor as a decimal string ("1.0726"), set by the server from surtaxBps on write. Not 1 + rate. */
+  divisor: string;
   /** True only after the owner checks the divisor against Florida DOR form DR-15DSS. */
   divisorConfirmed: boolean;
-}
-
-export interface MachineFees {
   /** D3: 600 (6%). */
   cardFeeBps: Bps;
   cardFixedCents: Cents;
@@ -232,35 +220,17 @@ export interface MachineFees {
   shrinkBps: Bps;
 }
 
-export interface Machine {
-  id: Id;
-  name: string;
-  county: CountyId;
-  fees: MachineFees;
-}
-
-export interface Thresholds {
-  /** D10: 4000. */
-  targetMarginBps: Bps;
-  /** D10: 2500. */
-  redMarginBps: Bps;
-  maxCogsBps: Bps;
-  /** ASSUMPTION (Q25): 14. */
-  staleDays: number;
-}
-
 export interface Settings {
   /** Shape version; bump on a breaking change and migrate on read. */
   version: 1;
   stores: StoreSetting[];
-  counties: CountySetting[];
   /** D2: two machines, Seminole and Orange. */
   machines: Machine[];
   /** Profit uses this machine's county and fees (build plan §0). */
   defaultMachineId: Id;
   thresholds: Thresholds;
-  updatedAt: IsoTime;
-  updatedBy: UserId | null;
+  /** Null until the owner first saves. */
+  updatedAt: IsoTime | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -455,3 +425,12 @@ export interface ErrorBody {
   /** Names the bad field on 400 `invalid_field`. */
   field?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Compile-time contract checks (npm run typecheck). They fail when a shape
+// here and the shape money.ts reads drift apart.
+// ---------------------------------------------------------------------------
+
+type Assignable<T, U extends T> = U;
+export type _SettingsFitsMoney = Assignable<MoneySettings, Settings>;
+export type _DealFitsMoney = Assignable<DealInput, Deal>;

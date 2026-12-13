@@ -17,10 +17,10 @@ function walk(dir, base = dir, out = []) {
   return out;
 }
 
-export function build({ root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), runAgents = true, log = console.log } = {}) {
+export function build({ root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), outDir = null, runAgents = true, log = console.log } = {}) {
   const src = join(root, 'src');
   const data = join(root, 'data');
-  const dist = join(root, 'dist');
+  const dist = outDir ? resolve(outDir) : join(root, 'dist');
   if (!existsSync(src)) throw new Error('build: src/ is missing');
 
   rmSync(dist, { recursive: true, force: true });

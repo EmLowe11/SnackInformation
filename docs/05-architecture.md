@@ -3,7 +3,10 @@
 Updated 2026-12-13 for Supabase Auth ([adr/0003](adr/0003-supabase-auth.md)),
 per-product deal-search fan-out ([adr/0002](adr/0002-deal-search-fan-out.md))
 and manual-only searches (D5). Amended 2026-12-13 after the security and QA
-reviews (owner setup steps, route guards, headers, layout). Decision records: [adr/](adr/README.md).
+reviews (owner setup steps, route guards, headers, layout), and again for the
+v1 build ([adr/0004](adr/0004-build-dev-overrides-knowledge-conversations.md),
+[10-build-plan.md](10-build-plan.md) §1: build to `dist/`, the full route
+list, the `conversations` store, dev-only upstream overrides). Decision records: [adr/](adr/README.md).
 
 ## Overview
 
@@ -14,7 +17,9 @@ reviews (owner setup steps, route guards, headers, layout). Decision records: [a
    ▼
  Netlify Functions (Node, TypeScript, v2 handler: (req: Request, context) => Response)
    │  every function: verify Supabase JWT (JWKS, ES256, iss, aud) → role from profiles → 401/403
-   ├─ sync  (≤60 s)   auth (/api/auth/*), me, catalog CRUD, price entry, history, job status/continue, agent list, approve
+   ├─ sync  (≤60 s)   auth (/api/auth/*), me, products, deals, prices, history, settings, favorites,
+   │                  alerts, trip, lookup, push key/subscribe, job start/status/continue,
+   │                  agent list, proposals, approve, reject, usage
    ├─ stream (≤60 s)  agent chat (Agent Console, super_admin only)
    └─ background (≤15 min)  deal-search-run (one per product, ADR 0002), alert-send
       (no scheduled functions: deal searches are manual only, D5)
@@ -76,14 +81,18 @@ Design to avoid write conflicts: **one record per key, append-only history**.
 |---|---|---|---|
 | `products` | `p/{productId}` | name, brand, UPC, size, category, vend price, target cost | eventual |
 | `prices` | `h/{productId}/{isoTimestamp}-{rand}` | one observation in the one deal format (integer cents, `fulfillment` incl. `unknown`, `source`, `status`, `checkedAt`, `costPerUnitHc` in 1/100 cent; [02](02-deal-finder-agent.md#one-deal-format-owner-approved-a15-2026-12-13)) | eventual |
-| `prices` | `latest/{productId}/{store}` | most recent observation per store (overwrite) | eventual |
-| `watch` | `w/{productId}` | alert threshold (cost/unit or % drop), stores | eventual |
+| `prices` | `latest/{productId}/{storeKey}` | most recent observation per store (overwrite); `storeKey` = `normalizeStore(store)` | eventual |
+| `watch` | `w/{productId}` | favorite: `restockQty` (the restock list is the favorites with a quantity), alert threshold (cost/unit or % drop), stores | eventual |
 | `alerts` | `a/{isoTimestamp}-{productId}` | alert record shown in-app | eventual |
 | `push` | `s/{hash(endpoint)}` | PushSubscription JSON | eventual |
 | `deal-jobs` | `job/{jobId}`, `job/{jobId}/t/{productId}` | job, then one task per product with checkpoint, results, usage, errors (ADR 0002) | **strong** |
 | `proposals` | `prop/{proposalId}` | agent change proposal (see 06) | **strong** |
 | `settings` | `settings` (one key) | stores, membership flags, counties and divisors, card fee and other per-machine fees; edited by the owner through `/api/settings`; never budgets (env vars, D5) | **strong** + `onlyIfMatch` |
 | `usage` | `day/{yyyy-mm-dd}`, `month/{yyyy-mm}`, `user/{userId}/{yyyy-mm-dd}` | token/search/$ counters, per-user quotas (`userId` = verified JWT `sub`) | **strong** + `onlyIfMatch` (ETag) retry loop |
+| `conversations` | `c/{userId}/{conversationId}` | one Console chat: messages kept exactly, turn count (cap 30), `closed` (ADR 0004) | **strong**, `onlyIfNew` then `onlyIfMatch` |
+
+Value shapes: `netlify/functions/_lib/types.ts`. Records that can be sample
+data carry `sample: true` and are loaded only into local or dev stores.
 
 No `sessions` store: Supabase Auth holds sessions (ADR 0003). The only
 Supabase table is `public.profiles` (id, role, display_name, created_at).
@@ -105,26 +114,30 @@ enough for one operator's catalog.
    search; it fans out per product (ADR 0002) and records **leads** (not
    confirmed prices) with `source: "agent_lead"`.
 
-## Repository layout (proposed)
+## Repository layout (decided for v1, ADR 0004)
 
 ```
-/src/                  front end (published as is, or built into /dist)
-  index.html, manifest.webmanifest, sw.js, icons/, css/, js/
+/src/                  front end: plain HTML, CSS and ES modules, no framework (ADR 0004)
+  index.html, login.html, how-it-works.html, resources.html, offline.html,
+  manifest.webmanifest, sw.js, icons/, css/, js/, strings/, content/
   agents.html          HTML entry of the Agent Console      ┐ on the Console deny list
   console/             Agents page, chat, diff view, Approve ┘ (doc 06 §4)
                        dialog, authenticator-code prompt
 /data/                 front-end seed and display data only; no function reads it (doc 06 §4)
-/netlify/functions/    API (TypeScript .mts)
-  _lib/                auth.ts (Supabase JWT guard + role), supabase.ts (per-request client, cookies),
-                       budget.ts, blobs.ts, claude.ts, github.ts, money.ts, validate.ts
-  _generated/agents.json   built from .claude/agents/*.md at build time
+/dist/                 build output, the publish folder (git-ignored)
+/netlify/functions/    API: TypeScript .mts entries, .ts modules, explicit .ts imports
+  _lib/                types, http, env, auth, supabase, blobs, upstream, money, claude, budget,
+                       github, path-policy, agents, settings, catalog, alerts, validate, stores,
+                       off, deal-prompt, push (owners: 10-build-plan.md §1)
+  _generated/agents.json   built from .claude/agents/*.md + skills + knowledge (git-ignored, never in dist/)
   auth-*.mts           /api/auth/* routes (ADR 0003 §4)
-/supabase/migrations/  SQL for profiles, RLS and triggers (from knowledge/supabase-auth-engineer/examples/profiles-migration.sql)
+/supabase/migrations/  SQL for profiles, RLS and triggers
 /.claude/agents/       agent definitions (Markdown + YAML frontmatter)
-/scripts/build-agents.mjs  parses .claude/agents → agents.json
-/tests/                unit (money math, validation), API, e2e (Playwright)
+/scripts/              build.mjs, build-agents.mjs, dev.mjs, secret-scan.mjs, seed-dev.mjs, preview-gate.sh
+/tests/                unit/ and api/ (Vitest), e2e/ (Playwright 1.63.0, Chromium), mocks/, fixtures/, helpers/
 /docs/                 this folder
 netlify.toml           build command, publish dir, headers (CSP), functions settings
+package.json           exact pins; npm scripts build, dev, test, test:e2e, typecheck, scan, agents, seed:dev
 ```
 
 **Front end in `src/`, not the repo root (decided 2026-12-13).** The
@@ -149,6 +162,7 @@ Trade-off accepted: one more folder level in every front-end path.
 | `DAILY_BUDGET_USD`, `MONTHLY_BUDGET_USD` | App-level spend caps (env vars only, never data files, D5) |
 | `AGENTS_ENABLED` | Kill switch for all agent calls |
 | `OFF_CONTACT` | Contact for the Open Food Facts User-Agent (`RoyalReplenishDeals/1.0 (<contact>)`, built in code) |
+| `DEV_UPSTREAM_SUPABASE_URL`, `DEV_UPSTREAM_ANTHROPIC_URL`, `DEV_UPSTREAM_GITHUB_URL`, `DEV_UPSTREAM_OFF_URL` | **Local dev only, never set in Netlify.** Mock base URLs, read only in the dev context and only if the host is loopback, else 503 (ADR 0004 §2, `_lib/upstream.ts`) |
 
 Removed with ADR 0003: `SESSION_SECRET`, `OWNER_PASSWORD_HASH`.
 **The auth guard refuses to start** if any env var name matches
@@ -162,19 +176,32 @@ Production-only (not set for deploy previews): `ANTHROPIC_API_KEY`,
 Front-end build tools expose variables with certain prefixes to the browser
 (e.g. `VITE_*`); never give a secret such a prefix.
 
-## Routes and who may call them (ADR 0003 §4 and §7)
+## Routes and who may call them (ADR 0003 §4 and §7; v1 list from 10-build-plan.md §1)
 
-| Route | Type | Role |
-|---|---|---|
-| `/api/auth/signup`, `/login`, `/forgot`, `/confirm`, `/google`, `/callback` | sync | public (rate-limited, Origin check on POST; `/confirm` GET only shows a Continue page, the POST signs in) |
-| `/api/auth/logout`, `/refresh`, `/reset`, `/mfa/*` | sync | signed in (`/refresh`: refresh cookie) |
-| `/api/me` | sync | signed in (`user` or `super_admin`); returns only the caller's own role |
-| `/api/products*`, `/api/prices*`, `/api/history*`, `/api/watch*`, `/api/alerts*`, `/api/settings` | sync | `super_admin` at `aal2` (Q22, Q24) |
-| `/api/push/subscribe` | sync | `super_admin` at `aal2` |
-| `/api/deal-search` (POST), `/api/deal-jobs/:id` (GET, read-only), `/api/deal-jobs/:id/continue` (POST) | sync | `super_admin` at `aal2` (Q21, Q24, ADR 0002) |
-| `/api/deal-search-run`, `/api/alert-send` | background | `super_admin` token (the only routes that accept `Authorization: Bearer`) + `x-internal-secret` |
-| `/api/agents`, `/api/agents/:name/chat` | sync / stream | `super_admin` at `aal2` |
-| `/api/proposals/:id`, `/api/proposals/:id/approve` | sync | `super_admin` at `aal2`; approve also needs a TOTP code under 5 minutes old and a live `getUser()` |
+| Route | Type | Role | Owner |
+|---|---|---|---|
+| `/api/auth/signup`, `/login`, `/forgot`, `/confirm`, `/google`, `/callback` | sync | public (rate-limited, Origin check on POST; `/confirm` GET only shows a Continue page, the POST signs in) | Nora |
+| `/api/auth/logout`, `/refresh`, `/reset`, `/mfa/*` | sync | signed in (`/refresh`: refresh cookie) | Nora |
+| `/api/me` | sync | signed in (`user` or `super_admin`); returns only the caller's own role | Nora |
+| `GET/POST /api/products[?q=]`, `GET/PUT /api/products/:id` | sync | `super_admin` at `aal2` | Leo |
+| `GET /api/deals[?productId=]` (computed views, sorted by cost per unit) | sync | `super_admin` at `aal2` | Leo |
+| `POST /api/prices`, `POST /api/prices/:id/confirm` | sync | `super_admin` at `aal2` | Leo |
+| `GET /api/history/:productId` | sync | `super_admin` at `aal2` | Leo |
+| `GET/PUT /api/settings` | sync | `super_admin` at `aal2` | Leo |
+| `GET/PUT/DELETE /api/favorites[/:productId]` (the `watch` store) | sync | `super_admin` at `aal2` | Leo |
+| `GET /api/alerts`, `POST /api/trip` (read-only math; POST for the body) | sync | `super_admin` at `aal2` | Leo |
+| `GET /api/lookup/:upc` (Open Food Facts) | sync | `super_admin` at `aal2` | Miles |
+| `POST /api/deal-search`, `GET /api/deal-jobs/:id` (read-only), `POST /api/deal-jobs/:id/continue` | sync | `super_admin` at `aal2` (Q21, Q24, ADR 0002) | Miles |
+| `GET /api/push/key`, `POST /api/push/subscribe` | sync | `super_admin` at `aal2` | Kai |
+| `/api/deal-search-run`, `/api/alert-send` | background | `super_admin` token (the only routes that accept `Authorization: Bearer`) + `x-internal-secret` | Miles, Kai |
+| `GET /api/agents`, `POST /api/agents/:name/chat` | sync / stream | `super_admin` at `aal2` | Otto |
+| `GET /api/proposals[/:id]` (with diff), `POST /api/proposals/:id/reject`, `GET /api/usage` | sync | `super_admin` at `aal2` | Otto |
+| `POST /api/proposals/:id/approve` | sync | `super_admin` at `aal2`, plus a TOTP code in the request (N29) under 5 minutes old and a live `getUser()` | Otto |
+
+Every function export is wrapped in `guarded(...)` or `publicRoute(...)`
+(`_lib/auth.ts`); a unit test fails on any route without one. Data routes
+send `dataHeaders()` (N28). The old names `/api/watch*` are now
+`/api/favorites*` (same `watch` store).
 
 `aal2` on every `super_admin` route is the Q24 working default (ASSUMPTION,
 pending the owner, ADR 0003 §8). Every role is read from `profiles` by the
