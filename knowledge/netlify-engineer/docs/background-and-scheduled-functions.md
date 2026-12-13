@@ -15,6 +15,12 @@ Sources (fetched 2026-12):
 - The return value is ignored. Write results somewhere (Netlify Blobs) and
   let the page poll.
 
+- **Calling it from a sync function (ADR 0002):** build the URL from the
+  `SITE_URL` env var (or Netlify's `URL` / `DEPLOY_URL`), never from the
+  request's `Host` header. Send the user's access token and
+  `x-internal-secret`; the background function checks both and is idempotent
+  per `jobId`. See `environment-variables.md`.
+
 ## Scheduled functions
 
 - `export const config = { schedule: "@daily" }` or a cron string such as
@@ -31,5 +37,7 @@ Sources (fetched 2026-12):
 ## Our use
 
 - `deal-search-run`: background (Claude web search can take minutes).
-- `price-alerts-daily`: scheduled, `"0 11 * * *"` (11:00 UTC = 6 or 7 a.m.
-  in Sanford depending on daylight saving time). It compares prices and sends Web Push.
+- `price-alerts-daily`: **not used now.** D5 says manual searches only and
+  the team skills list no scheduled functions. If ever added: `"0 11 * * *"`
+  (11:00 UTC = 6 or 7 a.m. in Sanford), it has no user token, so it may only
+  enqueue a background job, and it needs a security review first.

@@ -2,7 +2,7 @@
 // Store is injected for the local test; in Netlify it would be getStore("prices").
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
-  headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } // _headers don't apply to functions
+  headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-opener-policy': 'same-origin' } // _headers don't apply to functions
 });
 
 export function makeHandler(store) {
