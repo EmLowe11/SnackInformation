@@ -6,7 +6,8 @@
 --   * every new auth user gets one profile row with role 'user'
 --   * a signed-in user can read only their own row
 --   * nobody can insert, delete or change a role through the API
---   * only the owner, in the SQL editor (role postgres), can make a super_admin
+--   * only the owner, in the SQL editor (role postgres), can make a super_admin,
+--     and a postgres-owned security definer function called over the API can't
 
 -- Not an exposed schema: functions here can't be called over the Data API.
 create schema if not exists private;
@@ -16,7 +17,12 @@ create table public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
   role         text not null default 'user'
                constraint profiles_role_check check (role in ('user', 'super_admin')),
-  display_name text constraint profiles_display_name_len check (char_length(display_name) <= 80),
+  display_name text
+               constraint profiles_display_name_len check (char_length(display_name) <= 80)
+               -- No control characters (C0, DEL, C1) and no bidi or direction
+               -- marks, so a name can't reorder or hide text where it is shown.
+               constraint profiles_display_name_chars check (display_name !~
+                 '[\u0001-\u001F\u007F-\u009F\u061C\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]'),
   created_at   timestamptz not null default now()
 );
 
@@ -57,15 +63,22 @@ create trigger on_auth_user_created
   for each row execute function private.handle_new_user();
 
 -- Second wall: even if someone later grants update on role by mistake, the
--- role can't be set or changed except by postgres (the SQL editor) or
--- supabase_admin. Security invoker on purpose: current_user is the caller.
+-- role can't be set or changed except from a postgres or supabase_admin
+-- CONNECTION (the SQL editor). Security invoker on purpose. Both checks matter:
+--   current_user  = the role running the statement right now. Inside a
+--                   security definer function owned by postgres this is
+--                   postgres, even when the caller came in over the Data API.
+--   session_user  = the login role of the connection. Over the Data API this is
+--                   authenticator (PostgREST) or supabase_auth_admin (Auth),
+--                   never postgres, so a definer function can't pass.
 create function private.protect_role()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if current_user in ('postgres', 'supabase_admin') then
+  if session_user in ('postgres', 'supabase_admin')
+     and current_user in ('postgres', 'supabase_admin') then
     return new;
   end if;
   if tg_op = 'INSERT' and new.role <> 'user' then
@@ -83,9 +96,27 @@ create trigger protect_profile_role
   before insert or update on public.profiles
   for each row execute function private.protect_role();
 
--- Owner only, in the SQL editor, after signing up AND confirming the email in the app.
--- Only a confirmed account can be promoted: someone else could have started a
--- sign-up with the owner's address but can't confirm it. Check that 1 row changed
--- and that the id matches the one the app shows on the account screen.
---   update public.profiles set role = 'super_admin'
---   where id = (select id from auth.users where email = '<owner email>' and email_confirmed_at is not null);
+-- ===================================================================
+-- OWNER: make yourself super_admin. Once, in the Supabase SQL editor.
+-- Do it BEFORE the app's sign-up page is public.
+--  1. Authentication > Users. If a user with your email is already there and
+--     you didn't make it, delete it (someone may have registered it first).
+--  2. Authentication > Users > Add user > Create new user: your email, a long
+--     unique password, "Auto Confirm User" ticked.
+--  3. Copy that user's UID from the Users list.
+--  4. Put the UID in PROMOTE below, run it here, and check it says 1 row.
+--     0 rows means a wrong UID: stop and check. Never promote by email.
+--  5. Run CHECK: it must list exactly one row, with your UID.
+--  6. Sign in to the app and set up the authenticator app (TOTP) at once.
+--     Then in Authentication > Multi-Factor, turn TOTP enrollment off and
+--     keep verification on, so nobody else can add a factor.
+-- Signed up through the app instead of step 2? First reset your password
+-- (Forgot password) and use "Sign out everywhere", then do steps 3 to 6.
+-- Tested in profiles-rls.test.mjs, which runs these exact lines.
+--
+-- PROMOTE (owner's UID from Authentication > Users):
+--   update public.profiles set role = 'super_admin' where id = '<owner-user-id>';
+-- CHECK (exactly one row, your UID):
+--   select id, role from public.profiles where role = 'super_admin';
+-- DEMOTE (same way, check 1 row):
+--   update public.profiles set role = 'user' where id = '<user-id>';

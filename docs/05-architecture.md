@@ -2,7 +2,8 @@
 
 Updated 2026-12-13 for Supabase Auth ([adr/0003](adr/0003-supabase-auth.md)),
 per-product deal-search fan-out ([adr/0002](adr/0002-deal-search-fan-out.md))
-and manual-only searches (D5). Decision records: [adr/](adr/README.md).
+and manual-only searches (D5). Amended 2026-12-13 after the security and QA
+reviews (owner setup steps, route guards, headers, layout). Decision records: [adr/](adr/README.md).
 
 ## Overview
 
@@ -13,7 +14,7 @@ and manual-only searches (D5). Decision records: [adr/](adr/README.md).
    ▼
  Netlify Functions (Node, TypeScript, v2 handler: (req: Request, context) => Response)
    │  every function: verify Supabase JWT (JWKS, ES256, iss, aud) → role from profiles → 401/403
-   ├─ sync  (≤60 s)   auth (/api/auth/*), me, catalog CRUD, price entry, history, job status, agent list, approve
+   ├─ sync  (≤60 s)   auth (/api/auth/*), me, catalog CRUD, price entry, history, job status/continue, agent list, approve
    ├─ stream (≤60 s)  agent chat (Agent Console, super_admin only)
    └─ background (≤15 min)  deal-search-run (one per product, ADR 0002), alert-send
       (no scheduled functions: deal searches are manual only, D5)
@@ -65,7 +66,8 @@ Design to avoid write conflicts: **one record per key, append-only history**.
 | `alerts` | `a/{isoTimestamp}-{productId}` | alert record shown in-app | eventual |
 | `push` | `s/{hash(endpoint)}` | PushSubscription JSON | eventual |
 | `deal-jobs` | `job/{jobId}`, `job/{jobId}/t/{productId}` | job, then one task per product with checkpoint, results, usage, errors (ADR 0002) | **strong** |
-| `proposals` | `{proposalId}` | agent change proposal (see 06) | **strong** |
+| `proposals` | `prop/{proposalId}` | agent change proposal (see 06) | **strong** |
+| `settings` | `settings` (one key) | stores, membership flags, counties and divisors, card fee and other per-machine fees; edited by the owner through `/api/settings`; never budgets (env vars, D5) | **strong** + `onlyIfMatch` |
 | `usage` | `day/{yyyy-mm-dd}`, `month/{yyyy-mm}`, `user/{userId}/{yyyy-mm-dd}` | token/search/$ counters, per-user quotas (`userId` = verified JWT `sub`) | **strong** + `onlyIfMatch` (ETag) retry loop |
 
 No `sessions` store: Supabase Auth holds sessions (ADR 0003). The only
@@ -77,7 +79,8 @@ enough for one operator's catalog.
 
 ## Price history and alerts flow
 
-1. New observation arrives (owner entry, receipt, accepted agent lead, or sweep).
+1. New observation arrives (owner entry, receipt, or an agent lead the owner
+   accepted from a manual search; there is no sweep, D5).
 2. Function computes landed cost per unit and profit (doc 03) and writes
    `h/...` and `latest/...`.
 3. Compare to the product's previous best (`latest/*` across stores) and the
@@ -90,20 +93,31 @@ enough for one operator's catalog.
 ## Repository layout (proposed)
 
 ```
-/                      static site root (or /src → built into /dist)
+/src/                  front end (published as is, or built into /dist)
   index.html, manifest.webmanifest, sw.js, icons/, css/, js/
+  agents.html          HTML entry of the Agent Console      ┐ on the Console deny list
+  console/             Agents page, chat, diff view, Approve ┘ (doc 06 §4)
+                       dialog, authenticator-code prompt
+/data/                 front-end seed and display data only; no function reads it (doc 06 §4)
 /netlify/functions/    API (TypeScript .mts)
   _lib/                auth.ts (Supabase JWT guard + role), supabase.ts (per-request client, cookies),
                        budget.ts, blobs.ts, claude.ts, github.ts, money.ts, validate.ts
+  _generated/agents.json   built from .claude/agents/*.md at build time
   auth-*.mts           /api/auth/* routes (ADR 0003 §4)
 /supabase/migrations/  SQL for profiles, RLS and triggers (from knowledge/supabase-auth-engineer/examples/profiles-migration.sql)
-  _generated/agents.json   built from .claude/agents/*.md at build time
 /.claude/agents/       agent definitions (Markdown + YAML frontmatter)
 /scripts/build-agents.mjs  parses .claude/agents → agents.json
 /tests/                unit (money math, validation), API, e2e (Playwright)
 /docs/                 this folder
 netlify.toml           build command, publish dir, headers (CSP), functions settings
 ```
+
+**Front end in `src/`, not the repo root (decided 2026-12-13).** The
+Console's allow-list is `src/**` (doc 06 §4), so a root-level front end
+couldn't be edited at all, and the Console deny needs fixed paths
+(`src/agents.html`, `src/console/**`). Rejected: front end at the root (mixes
+app files with config and agent files and makes the allow-list harder to read).
+Trade-off accepted: one more folder level in every front-end path.
 
 ## Environment variables (Netlify UI → Functions scope; never in the browser bundle)
 
@@ -115,12 +129,16 @@ netlify.toml           build command, publish dir, headers (CSP), functions sett
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` (preview and production values differ, ADR 0003 §10) |
 | `SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` only. **No Supabase secret or `service_role` key exists anywhere** |
 | `INTERNAL_JOB_SECRET` | Second proof on sync → background calls (with the user's token, ADR 0002) |
+| `APP_ORIGIN` | The site's own origin (`https://<site>`); the sync function builds the background-function URL from it, never from the `Host` header (ADR 0002). ASSUMPTION: an explicit variable until Remy confirms whether Netlify's built-in `URL` is readable at function runtime |
 | `VAPID_PRIVATE_KEY` (+ public key) | Web Push |
 | `DAILY_BUDGET_USD`, `MONTHLY_BUDGET_USD` | App-level spend caps (env vars only, never data files, D5) |
 | `AGENTS_ENABLED` | Kill switch for all agent calls |
 | `OFF_CONTACT` | Contact for the Open Food Facts User-Agent (`RoyalReplenishDeals/1.0 (<contact>)`, built in code) |
 
 Removed with ADR 0003: `SESSION_SECRET`, `OWNER_PASSWORD_HASH`.
+**The auth guard refuses to start** if any env var name matches
+`/(SUPABASE|SB)_.*(SECRET|SERVICE|ADMIN)/i`, or any value starts with
+`sb_secret_` or is a JWT with `role: "service_role"` (ADR 0003 §2).
 Production-only (not set for deploy previews): `ANTHROPIC_API_KEY`,
 `GITHUB_TOKEN`, `INTERNAL_JOB_SECRET`, `VAPID_PRIVATE_KEY`; previews get
 `AGENTS_ENABLED=false` and the preview Supabase project. Details:
@@ -133,15 +151,19 @@ Front-end build tools expose variables with certain prefixes to the browser
 
 | Route | Type | Role |
 |---|---|---|
-| `/api/auth/signup`, `/login`, `/forgot`, `/confirm`, `/google`, `/callback` | sync | public (rate-limited, Origin check on POST) |
-| `/api/auth/logout`, `/refresh`, `/reset`, `/mfa/*` | sync | signed in |
-| `/api/me` | sync | signed in (`user` or `super_admin`) |
-| `/api/products*`, `/api/prices*`, `/api/history*`, `/api/watch*`, `/api/alerts*`, `/api/settings` | sync | `super_admin` (until the owner decides Q22) |
-| `/api/push/subscribe` | sync | `super_admin` |
-| `/api/deal-search`, `/api/deal-jobs/:id` | sync | `super_admin` (Q21) |
-| `/api/deal-search-run`, `/api/alert-send` | background | `super_admin` token + `x-internal-secret` |
-| `/api/agents`, `/api/agents/:name/chat` | sync / stream | `super_admin` |
-| `/api/proposals/:id`, `/api/proposals/:id/approve` | sync | `super_admin`; approve also needs MFA step-up |
+| `/api/auth/signup`, `/login`, `/forgot`, `/confirm`, `/google`, `/callback` | sync | public (rate-limited, Origin check on POST; `/confirm` GET only shows a Continue page, the POST signs in) |
+| `/api/auth/logout`, `/refresh`, `/reset`, `/mfa/*` | sync | signed in (`/refresh`: refresh cookie) |
+| `/api/me` | sync | signed in (`user` or `super_admin`); returns only the caller's own role |
+| `/api/products*`, `/api/prices*`, `/api/history*`, `/api/watch*`, `/api/alerts*`, `/api/settings` | sync | `super_admin` at `aal2` (Q22, Q24) |
+| `/api/push/subscribe` | sync | `super_admin` at `aal2` |
+| `/api/deal-search` (POST), `/api/deal-jobs/:id` (GET, read-only), `/api/deal-jobs/:id/continue` (POST) | sync | `super_admin` at `aal2` (Q21, Q24, ADR 0002) |
+| `/api/deal-search-run`, `/api/alert-send` | background | `super_admin` token (the only routes that accept `Authorization: Bearer`) + `x-internal-secret` |
+| `/api/agents`, `/api/agents/:name/chat` | sync / stream | `super_admin` at `aal2` |
+| `/api/proposals/:id`, `/api/proposals/:id/approve` | sync | `super_admin` at `aal2`; approve also needs a TOTP code under 5 minutes old and a live `getUser()` |
+
+`aal2` on every `super_admin` route is the Q24 working default (ASSUMPTION,
+pending the owner, ADR 0003 §8). Every role is read from `profiles` by the
+guard; a `role` in a request body or in sign-up metadata is ignored.
 
 Front-end screens: Log in, Sign up, Check your email, Forgot password, Set new
 password, No access (for `user`), then the app tabs and the Agents page for
@@ -151,39 +173,87 @@ enforce it.
 ## Owner setup steps (once, before the first deploy that uses login)
 
 Do these in order. Use placeholders in any note you keep; never paste a key
-into the repo, a chat or a prompt.
+into the repo, a chat or a prompt. Dashboard labels below are
+`ASSUMPTION:` (taken from the docs as of 2026-12; Supabase renames things).
+Rewritten 2026-12-13 after the security review (Vera B1, S4, S8).
 
-1. **Supabase project (production):** create it, then in API Keys create a
-   **publishable key** (`sb_publishable_...`). Don't create a secret key.
-2. **Signing key:** in JWT Signing Keys, make sure the key in use is **ES256**
-   (rotate from the legacy secret to the standby ES256 key if needed; wait
-   about 20 minutes after rotating before testing).
-3. **Auth settings:** Email provider on, **Confirm email on**, JWT expiry
-   1 hour, refresh token reuse detection left on.
+**Why the order matters.** Registration is open and your email address is
+public. If sign-ups were on before your account existed, someone could sign
+up **with your email and their own password**. Supabase would email you a
+confirm link, and clicking it would confirm **their** password on an account
+with your address. So: sign-ups stay off until you have created your own
+account in the dashboard, promoted it by its ID, and signed in with your own
+password.
+
+1. **Supabase project (production) and keys:** create the project. In API
+   Keys, create a **publishable key** (`sb_publishable_...`). If a secret key
+   already exists, **delete it** (ASSUMPTION: new projects may come with a
+   default one). Under the legacy API keys, **disable the legacy `anon` and
+   `service_role` keys**. Don't create a secret key.
+2. **Signing key:** in JWT Signing Keys, rotate from the legacy secret to the
+   standby **ES256** key so ES256 is in use. Note the time. Wait about
+   20 minutes before testing. The legacy JWT secret is revoked later, in step 13.
+3. **Auth settings:**
+   - **New sign-ups off** for now ("Allow new users to sign up").
+   - Email provider on, **Confirm email on**, **Confirm phone on** (so a
+     sign-up with an existing email gets the same answer as a new one).
+   - Minimum password length **12** (ASSUMPTION, ADR 0003 §9).
+   - **Anonymous sign-ins off.**
+   - JWT expiry 1 hour; refresh token reuse detection left on.
+   - MFA: **TOTP enrollment on** for now (turned off in step 10).
 4. **URL Configuration:** Site URL = the production address. Redirect URLs =
    exact `https://<site>/api/auth/callback` and `https://<site>/api/auth/confirm`.
    No `netlify.app` wildcards in the production project.
 5. **Email templates** (Confirm signup, Reset password): point the link at
    `{{ .SiteURL }}/api/auth/confirm?token_hash={{ .TokenHash }}&type=email`
-   (and `type=recovery&next=/reset-password` for reset).
-6. **Google:** in Google Cloud, Google Auth Platform: Audience, scopes
-   `openid`, `userinfo.email`, `userinfo.profile`, Branding (app name
-   without "Google", support email, privacy policy link). Create an OAuth
-   client of type **Web application**: JavaScript origin = the site address;
-   redirect URI = the Supabase callback shown on the Supabase Google provider
-   page. Paste the Google client ID and client secret **into Supabase only**.
-7. **Database:** run `supabase/migrations/..._profiles.sql` (today:
+   (and `type=recovery&next=/reset-password` for reset). The link opens a
+   Continue page; the sign-in happens on the button press (ADR 0003 §4).
+6. **Database:** run `supabase/migrations/..._profiles.sql` (today:
    `knowledge/supabase-auth-engineer/examples/profiles-migration.sql`) in the SQL editor.
-8. **Netlify env vars** (Functions scope, production): `SUPABASE_URL`,
-   `SUPABASE_PUBLISHABLE_KEY`. Redeploy.
-9. **First login:** sign up in the app with your email (or Google), confirm
-   the email, then in the Supabase SQL editor run
-   `update public.profiles set role = 'super_admin' where id = (select id from auth.users where email = '<your email>' and email_confirmed_at is not null);`
-   It must say 1 row changed. Your account screen shows your user ID; it must match.
-10. **MFA:** in the app, set up an authenticator app (needed for Approve, Q23).
-11. **Preview project:** repeat steps 1 to 5 and 7 in a second Supabase
+7. **Your account, created in the dashboard (right after the migration,
+   while sign-ups are still off):** Authentication → Users → **Add user** →
+   Create new user. Enter your email and a **strong new password** you have
+   never used anywhere else, and tick **Auto Confirm User**. If Supabase says
+   the email already exists, **delete that user first**: you didn't create
+   it. Then add yours.
+8. **Grant `super_admin` by ID, never by email.** Copy your user's ID (UUID)
+   from the Users list, then in the SQL editor run
+   `update public.profiles set role = 'super_admin' where id = '<your user id>';`
+   It must say **1 row** changed. Then run
+   `select count(*) from auth.users where lower(email) = lower('<your email>');`
+   It must return **1**. Last,
+   `select id, role from public.profiles where role = 'super_admin';`
+   must list exactly one row, with your ID. If any check is wrong, stop and ask Nora.
+9. **Netlify env vars** (Functions scope, production): `SUPABASE_URL`,
+   `SUPABASE_PUBLISHABLE_KEY`, `APP_ORIGIN`. Redeploy.
+10. **First sign-in and MFA:** sign in to the app **with your own password**
+    (this proves the account is yours; it's also a pre-launch check in
+    doc 07). Set up the authenticator app **at once**. Then in Supabase turn
+    **TOTP enrollment off** (leave verification on), so no script or person
+    can add a second factor; factors change only in the dashboard.
+11. **Custom SMTP:** set up your own email sender in Supabase before anyone
+    else can register. The default service sends only about 2 emails an
+    hour, which can't serve sign-up and reset emails.
+12. **Google, then open registration:** in Google Cloud, Google Auth Platform:
+    Audience, scopes `openid`, `userinfo.email`, `userinfo.profile`, Branding
+    (app name without "Google", support email, privacy policy link). Create an
+    OAuth client of type **Web application**: JavaScript origin = the site
+    address; redirect URI = the Supabase callback shown on the Supabase Google
+    provider page. Paste the Google client ID and client secret **into
+    Supabase only**. Then turn **new sign-ups on**.
+13. **Revoke the legacy JWT secret:** at least **1 hour 15 minutes** after the
+    ES256 rotation in step 2 (every token signed the old way has expired by
+    then), revoke the legacy JWT secret in JWT Signing Keys.
+14. **Preview project:** repeat steps 1 to 6, 11 and 13 in a second Supabase
     project for deploy previews, and set its URL and publishable key as the
-    deploy-preview values in Netlify.
+    deploy-preview values in Netlify. Test accounts there are made the same
+    way (dashboard, promote by ID).
+
+**If you already signed up through the app** (before reading this): use
+**Forgot password** on your own email, set a new password from the link,
+choose **Sign out everywhere**, check in the Users list that there is only one
+account with your email, then promote by ID as in step 8 and continue from
+step 10.
 
 ## Security headers (netlify.toml or `_headers`)
 
@@ -192,12 +262,18 @@ img-src 'self' data: https://images.openfoodfacts.org; script-src 'self';
 style-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`).
 `connect-src` stays `'self'` with Supabase: the browser only calls `/api`;
 Supabase and Google are reached by top-level redirects ("Continue with Google"
-is a link to `/api/auth/google`, not a form). Function responses set their
-own headers (Netlify header rules don't apply to functions), including
-`Cache-Control: no-store` on every `/api/auth/*` and `/api/me` response.
+is a link to `/api/auth/google`, not a form).
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
-`Permissions-Policy` (deny camera unless barcode scanning is added). Render
-all model output and product names as text, never as HTML.
+`Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy` (deny camera
+unless barcode scanning is added), and `Strict-Transport-Security` once the
+site has a custom domain (ASSUMPTION: `max-age=31536000`; no `preload` until
+the owner decides; Remy sets it, Vera N17).
+
+**Function responses set their own headers** (Netlify header rules don't apply
+to functions): every function sends `X-Content-Type-Options: nosniff`; every
+`/api/auth/*` and `/api/me` response also sends `Cache-Control: no-store`; the
+confirm Continue page sends its own CSP (ADR 0003 §11). Render all model
+output, product names and `display_name` as text, never as HTML.
 
 ## Sources
 

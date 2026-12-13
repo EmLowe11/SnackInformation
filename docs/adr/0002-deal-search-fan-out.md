@@ -1,6 +1,7 @@
 # ADR 0002: Per-product background fan-out with checkpoints for deal searches
 
-- Status: **Accepted** (owner approved work item A14, 2026-12-13)
+- Status: **Accepted** (owner approved work item A14, 2026-12-13). Amended 2026-12-13 after
+  the security review (Vera N15): queued tasks start only from a POST; background URL from `APP_ORIGIN`
 - Date: 2026-12-13
 - Deciders: software-architect (Iris); reviewed by security-expert (Vera)
 - Changes: `../02-deal-finder-agent.md` (flow), `../05-architecture.md` (functions, Blobs),
@@ -58,6 +59,7 @@ only (D5), within $2 a day and $25 a month. Only a `super_admin` may start one
      and mark the task `done` (or `failed` with a short reason).
 4. **Poll:** `GET /api/deal-jobs/{jobId}` (guarded, `super_admin`, owner of
    the job) returns per-product status, so results appear one product at a time.
+   It is read-only.
 5. **Expired token:** if a retry finds the forwarded token expired (more than
    1 hour later), the task ends `failed: sign-in expired` and the owner runs it again.
 
@@ -69,6 +71,11 @@ only (D5), within $2 a day and $25 a month. Only a `super_admin` may start one
 - More Blobs writes per job (one key per task); fine at this scale.
 - Background functions now require two proofs (the internal secret and a user
   token). There are no scheduled functions while searches stay manual (D5).
+- Background functions are the **only** functions that accept the token in
+  `Authorization: Bearer`; every sync function reads it from the cookie only
+  (ADR 0003 §5).
+- Trade-off accepted: if the owner closes the page, queued products wait until
+  the page is open again (the runs already started still finish).
 
 ## Options rejected
 
@@ -77,3 +84,10 @@ only (D5), within $2 a day and $25 a month. Only a `super_admin` may start one
 - **Scheduled sweeps:** the owner chose manual searches only (D5).
 - **Internal secret alone for background calls:** breaks the owner's rule that
   every function checks the token and role (D7).
+- **Start queued tasks from the GET poll handler:** a GET that spends money
+  breaks "GET never changes app state"; the access cookie is `SameSite=Lax`,
+  so a cross-site link could trigger it.
+- **Each background run starts the next one:** chains the forwarded token
+  through more hops and keeps working after the owner has left; harder to stop.
+- **Build the background URL from the `Host` header:** a spoofed header could
+  leak `INTERNAL_JOB_SECRET` and the token.
