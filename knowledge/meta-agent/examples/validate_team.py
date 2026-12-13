@@ -9,7 +9,7 @@ import pathlib, sys, yaml
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 AGENT_FIELDS = {"name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns", "autoCompactWindow",
                 "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd", "effort", "isolation", "color",
-                "initialPrompt", "experimental", "personality", "console_tools"}  # last two: Agent Console only
+                "initialPrompt", "experimental", "display_name", "personality", "console_tools"}  # last three: Agent Console only
 COLORS = {"red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"}
 
 def front(path):

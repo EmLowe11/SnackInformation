@@ -26,6 +26,7 @@ Research date: 2026-12-13.
 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test layers and cases; WCAG 2.2 AA checklist and tooling |
 | [08-owner-decisions.md](08-owner-decisions.md) | Owner's answers to the open questions (all still OPEN), with working defaults |
 | [expert-roster.md](expert-roster.md) | The 15 agents that design, build, test, ship and run the app, their skills (S1–S26) and Console tools |
+| [agent-brains.md](agent-brains.md) | Each agent's name, model (opus or sonnet) and why, personality, and knowledge folder |
 
 ## Decisions in brief
 

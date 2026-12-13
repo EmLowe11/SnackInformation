@@ -9,7 +9,8 @@ user-invocable: false
 ## Subagent file (`.claude/agents/<name>.md`)
 - YAML frontmatter must start on line 1. `name` (lowercase, hyphens, no `:`) and `description` (when to delegate) are required.
 - Claude Code fields used here: `tools` (comma list; omit `Agent` so only the orchestrator can spawn agents), `model` (`opus`, `sonnet`, `haiku`, `fable`, a full ID, or `inherit`), `effort` (`low` to `max`), `color`, and `skills` (a list of project skill names; the **full** skill text is preloaded at startup, up to 32 names).
-- **Console-only fields** (Claude Code ignores unknown fields silently): `personality` (one line shown in the Agent Console) and `console_tools` (`[]`, `[web_search]` or `[propose_change]`, never both; see `agent-safety`).
+- **Model choice** (see `docs/agent-brains.md`): `opus` for hard reasoning where mistakes are costly (orchestrator, architect, security, agent console); `sonnet` for strong everyday engineering, design, deal finding and writing; `haiku` for small, well-defined jobs (none yet). Change a model only with a before-and-after test (`agent-evaluation`).
+- **Console-only fields** (Claude Code ignores unknown fields silently): `display_name` (the agent's first name), `personality` (one line shown in the Agent Console, starting with the name) and `console_tools` (`[]`, `[web_search]` or `[propose_change]`, never both; see `agent-safety`).
 - The body is the system prompt. The subagent does **not** get the Claude Code system prompt or the parent conversation.
 - Changes are picked up within seconds, with no restart.
 

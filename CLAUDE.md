@@ -22,27 +22,29 @@ for the Claude and GitHub calls, Netlify Blobs for data, and no other servers.
 
 ## The team
 
+Names, models and personalities: `docs/agent-brains.md`.
+
 There are 15 project subagents in `.claude/agents/` and 27 shared project
 skills in `.claude/skills/`. Each agent preloads its skills through the
 `skills:` field in its frontmatter.
 
 | Agent | Job |
 |---|---|
-| `orchestrator` | Runs the team: plans, delegates, routes handoffs, enforces gates, reports to the owner |
-| `meta-agent` | Builds and improves the agents and skills |
-| `software-architect` | Owns the design, the data model and decision records |
-| `price-data-integrator` | Connects the approved price and product sources |
-| `deal-finder` | Finds current deals with price, shipping, units, store, membership and link |
-| `pricing-margin-analyst` | Owns cost per unit, profit per item and the Florida tax divisor |
-| `pwa-mobile-expert` | Install, offline and Web Push on iPhone and Android |
-| `security-expert` | Reviews everything and **can block a release** |
-| `agent-console-engineer` | Agent Console: chat, proposals, approve and GitHub commit |
+| `orchestrator` (**Grace**) | Runs the team: plans, delegates, routes handoffs, enforces gates, reports to the owner |
+| `meta-agent` (**Felix**) | Builds and improves the agents and skills |
+| `software-architect` (**Iris**) | Owns the design, the data model and decision records |
+| `price-data-integrator` (**Miles**) | Connects the approved price and product sources |
+| `deal-finder` (**Penny**) | Finds current deals with price, shipping, units, store, membership and link |
+| `pricing-margin-analyst` (**Morgan**) | Owns cost per unit, profit per item and the Florida tax divisor |
+| `pwa-mobile-expert` (**Kai**) | Install, offline and Web Push on iPhone and Android |
+| `security-expert` (**Vera**) | Reviews everything and **can block a release** |
+| `agent-console-engineer` (**Otto**) | Agent Console: chat, proposals, approve and GitHub commit |
 | `ui-designer-apple-liquid-glass` (**Sable**) | Visual design in the Liquid Glass style |
 | `ux-designer-apple-hig` (**Wren**) | Flows and screens to Apple's HIG |
-| `qa-engineer` | Tests and release sign-off |
-| `netlify-engineer` | Build, deploy, config, env vars, rollbacks |
+| `qa-engineer` (**Quinn**) | Tests and release sign-off |
+| `netlify-engineer` (**Remy**) | Build, deploy, config, env vars, rollbacks |
 | `jade-vending-marketing` (**Jade**) | Owns the app's wording, brand and promotions |
-| `app-engineer` | Builds the core app features |
+| `app-engineer` (**Leo**) | Builds the core app features |
 
 ## How the team works
 
@@ -75,7 +77,7 @@ skills in `.claude/skills/`. Each agent preloads its skills through the
   meta-agent owns them). The Console can't edit `.claude/**`,
   `netlify/functions/**`, `netlify.toml`, `_headers`, `package.json`,
   `.github/**` or `scripts/**`.
-- `personality` and `console_tools` in agent frontmatter are read by the
+- `display_name`, `personality` and `console_tools` in agent frontmatter are read by the
   Agent Console. Claude Code ignores them. No agent has both `web_search` and
   `propose_change`.
 - Record decisions in `docs/`. Record owner decisions in
