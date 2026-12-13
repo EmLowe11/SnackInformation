@@ -48,6 +48,21 @@ instant rollbacks.
 
 ## Data storage: Netlify Blobs
 
+**Previews never touch production data (Vera B21).** Netlify Blobs stores
+opened with `getStore()` are shared by every deploy of the site, so a deploy
+preview or branch deploy would read and write production prices, settings and
+push subscriptions. Rule: only one helper, `netlify/functions/_lib/blobs.ts`
+`openStore(name, context)`, imports `@netlify/blobs` (a unit test enforces it).
+Production (`context.deploy.context === 'production'`) opens `getStore(name)`;
+`deploy-preview` and `branch-deploy` open `getDeployStore(name)` (deploy-scoped,
+starts empty, strong reads per call); a missing or unknown context throws → 503.
+ASSUMPTION: the field name and strong reads in deploy stores; Remy confirms on the
+first preview. Fallback if not: site-wide store `dp-${deployId}-${name}`. Also:
+branch deploys off, no previews for fork PRs. Remaining risk: hostile function
+code in a preview could still call `getStore()` directly, so a branch that
+touches `netlify/functions/**` gets no PR (and no preview) until security review
+passes (owner question Q26).
+
 Key facts: key-value object store; `getStore(name)` inside functions needs no
 credentials; **eventual consistency by default** (updates propagate within 60 s)
 with opt-in **strong** consistency per store or per read; **last write wins**,
@@ -141,7 +156,7 @@ Removed with ADR 0003: `SESSION_SECRET`, `OWNER_PASSWORD_HASH`.
 `sb_secret_` or is a JWT with `role: "service_role"` (ADR 0003 §2).
 Production-only (not set for deploy previews): `ANTHROPIC_API_KEY`,
 `GITHUB_TOKEN`, `INTERNAL_JOB_SECRET`, `VAPID_PRIVATE_KEY`; previews get
-`AGENTS_ENABLED=false` and the preview Supabase project. Details:
+`AGENTS_ENABLED=false`, the preview Supabase project and deploy-scoped Blobs stores only (never the production stores; see Data storage). Details:
 `knowledge/netlify-engineer/docs/environment-variables.md`.
 
 Front-end build tools expose variables with certain prefixes to the browser
@@ -249,11 +264,10 @@ password.
     deploy-preview values in Netlify. Test accounts there are made the same
     way (dashboard, promote by ID).
 
-**If you already signed up through the app** (before reading this): use
-**Forgot password** on your own email, set a new password from the link,
-choose **Sign out everywhere**, check in the Users list that there is only one
-account with your email, then promote by ID as in step 8 and continue from
-step 10.
+**If you already signed up through the app** (before reading this): don't
+promote that account. An attacker may have pre-registered your email and added
+their own authenticator to it. Delete that user in Authentication → Users and
+create yours as in step 7, then continue from step 8.
 
 ## Security headers (netlify.toml or `_headers`)
 

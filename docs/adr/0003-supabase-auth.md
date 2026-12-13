@@ -213,9 +213,10 @@ attacker's login a `super_admin`.
 4. The owner signs in to the app **with their own password** (this proves the
    account is theirs), enrolls TOTP at once, then turns **TOTP enrollment off**
    in the dashboard (verification stays on).
-5. If the owner instead signed up through the app: use Forgot password on
-   their own email, set a new password from the link, choose "Sign out
-   everywhere", then promote by ID as in step 3.
+5. If the owner instead signed up through the app: don't promote that
+   account (an attacker may have pre-registered it and added their own TOTP
+   factor, Vera S24). Delete it in Authentication → Users and create the
+   owner's account in the dashboard as in step 1.
 
 No app screen or API can grant the role. Demote the same way with `role = 'user'`.
 - Demotion works at once: the guard reads `profiles` on every request (no role in the JWT).
@@ -278,6 +279,8 @@ session starts, not only when approving.
   `netlify.app` wildcards.
 - Google: the production Google client lists only the production Supabase
   callback. A preview Google client is optional; previews can use email login only.
+- **Netlify Blobs:** previews and branch deploys open only deploy-scoped stores
+  through `_lib/blobs.ts` `openStore`, never the production stores (Vera B21; docs/05 Data storage).
 
 ### 11. Response headers from auth functions
 Every `/api/auth/*` and `/api/me` response sets `Cache-Control: no-store` and

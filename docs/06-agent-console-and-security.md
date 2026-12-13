@@ -222,7 +222,7 @@ Fine-grained personal access token (GitHub settings → Developer settings):
 |---|---|
 | Stranger signs up (registration is open) and uses the console or burns API credit | Every function verifies the Supabase JWT and reads the role from `profiles`; a `user` gets 403 on agents, chat, Approve, paid searches and business data; rate limits; spend caps |
 | User makes themselves `super_admin` | Role never read from metadata, the request body or the JWT; RLS select-own-row; no insert, delete or role update for clients (column privilege **and** guard trigger); only the owner sets it in the SQL editor, **by user ID** (tested in PGlite) |
-| Attacker pre-registers the owner's public email with their own password, and the owner confirms it from the email | Sign-ups stay off until the owner's account is created in the dashboard and promoted **by ID**; if the email already exists, that user is deleted first; the owner proves the account by signing in with their own password; recovery path: forgot password, new password, sign out everywhere, then promote (ADR 0003 §6, doc 05 setup steps) |
+| Attacker pre-registers the owner's public email with their own password, and the owner confirms it from the email | Sign-ups stay off until the owner's account is created in the dashboard and promoted **by ID**; if the email already exists, that user is deleted first; the owner proves the account by signing in with their own password; an account first made through the app is deleted, never promoted (it may hold an attacker's TOTP factor) (ADR 0003 §6, doc 05 setup steps) |
 | Stolen or reused owner password | `aal2` (authenticator code) on every `super_admin` route (Q24 working default); TOTP enrollment off after setup, so an attacker can't add their own factor; factors change only in the dashboard |
 | Anonymous Supabase user | Anonymous sign-ins off; the guard rejects `is_anonymous` tokens |
 | Forged or replayed token | `jose` verify: ES256 only (no `none`, no HS256 swap), issuer, audience, `exp`, `sub`; 1-hour expiry; legacy JWT secret revoked after the ES256 rotation; JWKS outage → 503, never a pass |
@@ -233,7 +233,7 @@ Fine-grained personal access token (GitHub settings → Developer settings):
 | OAuth or email-link redirect abuse | Exact redirect URLs in the production allow list (no wildcards), Google sees only the Supabase callback, our `next` is one of a fixed list of relative paths |
 | Account enumeration | Sign-up and forgot-password always give the same answer **and take the same time** (padding); Confirm email and Confirm phone both on; login errors don't say which part was wrong |
 | Email flood or blocked sign-ups | Custom SMTP before open registration (the default service sends about 2 emails an hour); rate limits on sign-up and forgot |
-| Code under review reaches production | Deploy previews use a separate Supabase project, no GitHub token, no Anthropic key, `AGENTS_ENABLED=false` |
+| Code under review reaches production | Deploy previews use a separate Supabase project, no GitHub token, no Anthropic key, `AGENTS_ENABLED=false`, and open only deploy-scoped Blobs stores, never the production stores (`_lib/blobs.ts` `openStore`, Vera B21); branch deploys and fork-PR previews off; a branch touching `netlify/functions/**` gets no preview until security review (Q26) |
 | **Prompt injection from web pages** (a search result tells the agent to add a backdoor) | Agents with `web_search` never get `propose_change`; proposals can only touch allow-listed paths; owner reviews full diff; functions directory is denied |
 | Agent writes malicious front-end JS (e.g. exfiltrates cookies, fakes the Approve screen, adds its own authenticator) | Session cookie is HttpOnly; strict CSP with `connect-src 'self'`; Console front end (`src/console/**`, `src/agents.html`) and `sw.js` denied; service-worker hooks refused in content; `/api/auth/mfa/enroll` refuses a second factor; diff review; Deploy Preview variant. Residual: within 5 minutes of the owner's code, a hostile same-origin script could approve another pending proposal (ADR 0003 §3) |
 | Look-alike or case-variant paths (`CLAUDE.MD`, `src/.claude/x`, Unicode homoglyphs, `src/App.js` next to `src/app.js`) | ASCII-only path regex first, no leading or trailing `.` in a segment, case-insensitive deny, deny at any depth, case-only-twin check at `base_sha` (§4) |
@@ -306,3 +306,19 @@ the only wall.
 - Netlify Identity status (Feb 2026, option rejected): https://answers.netlify.com/t/netlify-identity-is-staying-feb-2026-reversal-what-changed-whos-affected-and-how-to-proceed/162733
 - Supabase Auth, sessions, JWTs, signing keys, API keys, RLS, column privileges, MFA and Google sign-in: notes with each official link in `knowledge/supabase-auth-engineer/docs/`
 - Netlify Blobs (conditional writes, consistency): https://docs.netlify.com/build/data-and-storage/netlify-blobs/
+
+## Open follow-ups from the security re-review (2026-12-13)
+
+Not blockers while nothing is built; each must be done before the part it
+names is built.
+
+| ID | Before building | Fix |
+|---|---|---|
+| S22 | Console propose/commit | Path check in code matches §4: extensions by folder, `.js` only in a subfolder (`src/js/**`), deny `^(src\|public)/agents(\.\|/)`, 200 KB per file and 1 MB per proposal, refuse bidi, zero-width and tag characters and malformed text, refuse non-folder prefixes and non-100644 modes at Approve |
+| S23 | Console screens | `src/agents.html` and `src/console/**` load scripts, styles, fonts and images only from `/console/`; a test fails on any other `src=`, `href=`, `import` or `url(` |
+| N25 | Auth guard | Trim env values first, then search the whole value for `sb_secret_` and decode every JWT-shaped substring |
+| N26 | Auth guard | Guard error responses send `X-Content-Type-Options: nosniff` |
+| N27 | — | Reword the agent-safety skill once S22 lands |
+| N28 | Offline prices | Data routes send `Cache-Control: private, no-cache` plus `Netlify-CDN-Cache-Control: no-store`; the service worker refuses only `no-store` |
+| N29 | Approve | Approve request carries the TOTP code and the function verifies it for that request only |
+| N30 | — | Build the fake `ghp_` test value at runtime in path-allowlist.mjs |

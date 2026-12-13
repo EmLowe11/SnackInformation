@@ -74,6 +74,6 @@ Steps are also in the migration's comment block, and the test runs those exact l
 6. Sign in to the app and **enroll TOTP at once**, then turn TOTP **enrollment
    off** in Authentication → Multi-Factor (keep verification on), so nobody
    holding the password can add their own factor (see `mfa.md`).
-- If the owner signed up through the app instead of step 2: first reset the
-  password (Forgot password) and use **Sign out everywhere**, then steps 3 to 6.
+- If the owner signed up through the app instead of step 2: don't promote that
+  account (it may hold an attacker's TOTP factor, Vera S24); delete it and do step 2.
 - Demote the same way with `role = 'user'`; it takes effect on the next request.

@@ -111,8 +111,9 @@ create trigger protect_profile_role
 --  6. Sign in to the app and set up the authenticator app (TOTP) at once.
 --     Then in Authentication > Multi-Factor, turn TOTP enrollment off and
 --     keep verification on, so nobody else can add a factor.
--- Signed up through the app instead of step 2? First reset your password
--- (Forgot password) and use "Sign out everywhere", then do steps 3 to 6.
+-- Signed up through the app instead of step 2? Don't promote that account
+-- (someone may have pre-registered your email and added their own
+-- authenticator). Delete it in Authentication > Users and do step 2.
 -- Tested in profiles-rls.test.mjs, which runs these exact lines.
 --
 -- PROMOTE (owner's UID from Authentication > Users):

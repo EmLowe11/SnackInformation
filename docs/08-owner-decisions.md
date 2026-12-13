@@ -66,6 +66,7 @@ Working defaults are in [adr/0003-supabase-auth.md](adr/0003-supabase-auth.md) a
 | Q23 | MFA for Approve | The `super_admin` sets up an authenticator app; Approve asks for a code within 5 minutes. **Recommended: keep.** |
 | Q24 | Code from the authenticator app for everything, not only Approve | Once the `super_admin` has set up the authenticator app, every `super_admin` page and action (chat, business data, paid searches) needs a session that passed the app code (aal2), so a stolen or reused password alone opens nothing. Approve still asks for a fresh code within 5 minutes. **Recommended: yes.** |
 | Q25 | Warnings list | The 11 accepted warnings were rebuilt in docs/03, plus a 12th (`free_shipping_needs_order`). Prices are stale after 14 days, and a price with no check date counts as stale. Owner to confirm. |
+| Q26 | Preview builds and function code | Previews use their own empty data stores (decided by the security review, B21). Open choice: a branch that changes `netlify/functions/**` gets no preview until security review passes (working default), or a separate Netlify site just for previews (stronger, more setup). **Recommended: the working default now, a separate preview site later.** |
 
 ## How to record an answer
 
