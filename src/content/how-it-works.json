@@ -1,0 +1,95 @@
+{
+  "title": "How it works",
+  "intro": "Snack Deal Finder helps Royal Replenish buy snacks and drinks for its machines at a real cost. This page holds no business data.",
+  "sections": [
+    {
+      "id": "what",
+      "heading": "What it does",
+      "body": "For each snack and drink, it shows what you really pay per unit, what you make on each item, where to buy it, and a link to the store page.",
+      "steps": []
+    },
+    {
+      "id": "cost-per-unit",
+      "heading": "Cost per unit",
+      "body": "We divide the price by the units in the pack. If shipping is known, we add it first. If it isn't known, we leave it out and say so.",
+      "steps": []
+    },
+    {
+      "id": "profit",
+      "heading": "Profit per item",
+      "body": "We take the machine price, remove Florida sales tax and the card fee, then subtract the cost per unit. The county and card fee come from your machine settings.",
+      "steps": []
+    },
+    {
+      "id": "membership",
+      "heading": "Memberships",
+      "body": "If a store needs a membership, the card says so. The fee is shown on its own and is not spread into cost per unit. Deals that need a membership you don't hold are shown, but a trip doesn't count them.",
+      "steps": []
+    },
+    {
+      "id": "prices",
+      "heading": "Real prices and possible deals",
+      "body": "A price is real when you enter it or confirm it. An agent can search for deals, but what it finds is a possible deal until you check the store page and confirm it. Sample entries are labeled Sample and are not real prices.",
+      "steps": [
+        "Open the store page from the card.",
+        "Check the price and the pack size.",
+        "Tap Confirm price."
+      ]
+    },
+    {
+      "id": "add-price",
+      "heading": "Add a price you saw",
+      "body": "Standing in a store? You can add a price in a few taps. The last store you used is filled in for you.",
+      "steps": [
+        "Tap Add price.",
+        "Pick the product, then type the price and the units in the pack.",
+        "Tap Save price."
+      ]
+    },
+    {
+      "id": "history-alerts",
+      "heading": "History and alerts",
+      "body": "Every price you add is kept, so you can see how cost per unit changes. Turn on alerts and we'll tell you when something you stock gets cheaper. An alert can show profit per item too.",
+      "steps": []
+    },
+    {
+      "id": "trip",
+      "heading": "Trip",
+      "body": "Save products to Favorites and set how many packs you want. Trip then suggests where to shop to cover the most items for the least money, using whole packs only.",
+      "steps": []
+    },
+    {
+      "id": "offline",
+      "heading": "Offline",
+      "body": "Without a signal, you still see the deals your phone saved last. A banner shows how old they are. Prices you add offline are sent when you're back online.",
+      "steps": []
+    },
+    {
+      "id": "install",
+      "heading": "Put it on your Home Screen",
+      "body": "Install the app so it opens like any other app and can send alerts.",
+      "steps": [
+        "iPhone: tap Share, then Add to Home Screen.",
+        "Android: tap Install, or open the menu and tap Add to Home screen."
+      ]
+    },
+    {
+      "id": "agents",
+      "heading": "Agents",
+      "body": "The owner can chat with helper agents. They can suggest changes to the app, but nothing is saved until the owner reviews the change and approves it with a code.",
+      "steps": []
+    },
+    {
+      "id": "limits",
+      "heading": "What to keep in mind",
+      "body": "Check the shelf tag before you buy. Prices change, and the Florida tax divisor for each county is checked against the state's form before launch.",
+      "steps": []
+    },
+    {
+      "id": "about",
+      "heading": "About Royal Replenish",
+      "body": "Royal Replenish, LLC is a local, owner-run vending business in Sanford and north Orlando. Where Convenience Reigns Supreme.",
+      "steps": []
+    }
+  ]
+}

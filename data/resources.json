@@ -1,0 +1,148 @@
+{
+  "title": "Resources",
+  "intro": "Where the numbers and rules come from. Links open in a new tab.",
+  "_note": "Links were copied from the Sources lists in docs/ and knowledge/ on 2026-12-13. They were not re-fetched. Check them before launch.",
+  "attribution": "Product data from Open Food Facts (ODbL).",
+  "attribution_url": "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/",
+  "groups": [
+    {
+      "id": "stores",
+      "heading": "Store pages",
+      "_note": "Store home pages from Penny's Wave 1 report (d). Not opened or verified by search. Replace with product-page links only if the owner asks.",
+      "items": [
+        { "name": "Sam's Club", "url": "https://www.samsclub.com", "note": "Store home page. Membership held." },
+        { "name": "Costco", "url": "https://www.costco.com", "note": "Store home page. Membership needed." },
+        { "name": "BJ's Wholesale", "url": "https://www.bjs.com", "note": "Store home page. Membership needed." },
+        { "name": "Walmart", "url": "https://www.walmart.com", "note": "Store home page. Check who sells the item." },
+        { "name": "Target", "url": "https://www.target.com", "note": "Store home page." },
+        { "name": "Publix", "url": "https://www.publix.com", "note": "Store home page." },
+        { "name": "Aldi", "url": "https://www.aldi.us", "note": "Store home page." }
+      ]
+    },
+    {
+      "id": "tax",
+      "heading": "Florida sales tax",
+      "items": [
+        { "name": "Florida rule 12A-1.044", "url": "https://www.flrules.org/gateway/RuleNo.asp?ID=12A-1.044", "note": "Florida's rule for vending machine sales." },
+        { "name": "Rule 12A-1.044 (Cornell Law)", "url": "https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-12A-1-044", "note": "The same rule in a readable copy." },
+        { "name": "Rule 12A-15.011 (Cornell Law)", "url": "https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-12A-15-011", "note": "Local surtax rule." },
+        { "name": "Florida Statute 212.0515", "url": "https://www.flsenate.gov/laws/statutes/2024/212.0515", "note": "The state law on vending machine sales tax." },
+        { "name": "Florida DOR tax rates (form GT-800041)", "url": "https://www.floridarevenue.com/Forms_library/current/gt800041.pdf", "note": "County surtax rates." }
+      ]
+    },
+    {
+      "id": "stores-terms",
+      "heading": "Store terms and memberships",
+      "items": [
+        { "name": "Costco terms of use", "url": "https://www.costco.com/f/-/terms-and-conditions-of-use", "note": "Why we don't scrape store sites." },
+        { "name": "Sam's Club terms of use", "url": "https://bstock.com/samsclub/terms-of-use/", "note": "Sam's Club terms." },
+        { "name": "Sam's Club developer overview", "url": "https://developer.samsclub.com/API/overview/", "note": "What Sam's Club offers developers." },
+        { "name": "BJ's terms of use", "url": "https://www.bjs.com/info/terms-of-use/", "note": "BJ's Wholesale terms." },
+        { "name": "Walmart terms of use", "url": "https://www.walmart.com/help/article/walmart-com--of-use/3b75080af40340d6bbd596f116fae5a0", "note": "Walmart website terms." },
+        { "name": "Walmart affiliate terms", "url": "https://affiliates.walmart.com/terms", "note": "Walmart affiliate rules." },
+        { "name": "Walmart Marketplace terms", "url": "https://developer.walmart.com/us-marketplace/docs/terms-and-conditions", "note": "Walmart developer terms." },
+        { "name": "Sam's Club membership changes (Daily Meal)", "url": "https://www.thedailymeal.com/2161083/sams-club-membership-changes-2026/", "note": "News on 2026 membership fees." },
+        { "name": "Sam's Club price rise (NBC New York)", "url": "https://www.nbcnewyork.com/news/national-international/sams-club-raising-membership-prices-next-month/6484264/", "note": "News on membership prices." },
+        { "name": "Kroger developer quick start", "url": "https://developer.kroger.com/documentation/public/getting-started/quick-start", "note": "Kroger's API. Not used here." },
+        { "name": "Kroger products API", "url": "https://developer.kroger.com/documentation/api-products/public/products/overview", "note": "Kroger product data. Not used here." },
+        { "name": "Kroger leaving Florida delivery (WUSF)", "url": "https://wusf.org/text/economy-business/2025-11-18/kroger-ending-delivery-service-in-florida-closes-fulfillment-centers", "note": "News, November 2025." },
+        { "name": "Kroger center closing (ClickOrlando)", "url": "https://www.clickorlando.com/news/local/2025/11/18/kroger-fulfillment-center-in-central-florida-to-close-after-comprehensive-review", "note": "Local news, November 2025." },
+        { "name": "Amazon Creators API", "url": "https://affiliate-program.amazon.com/creatorsapi/docs/en-us/introduction", "note": "Amazon's affiliate API. Not used here." },
+        { "name": "Amazon affiliate policies", "url": "https://affiliate-program.amazon.com/help/operating/policies", "note": "Amazon's operating rules." },
+        { "name": "Amazon Creators license", "url": "https://affiliate-program.amazon.com/creatorsapi/docs/en-us/license-agreement", "note": "Amazon's API license." },
+        { "name": "Amazon Business product search", "url": "https://developer-docs.amazon.com/amazon-business/docs/product-search-api-overview", "note": "Amazon Business API overview." }
+      ]
+    },
+    {
+      "id": "suppliers",
+      "heading": "Product data and suppliers",
+      "items": [
+        { "name": "Open Food Facts API", "url": "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/", "note": "Free product names and barcodes." },
+        { "name": "Open Prices", "url": "https://openfoodfacts.github.io/open-prices", "note": "Community-shared prices." },
+        { "name": "Open Prices API", "url": "https://prices.openfoodfacts.org/api/docs", "note": "API reference." },
+        { "name": "PFG Good To Go", "url": "https://pfgc.com/About/Good-To-Go", "note": "A distributor for vending operators." },
+        { "name": "Vistar questions (Vendiscuss)", "url": "https://vendiscuss.net/topic/13573-vistar-questions/", "note": "Operator forum. Unverified." }
+      ]
+    },
+    {
+      "id": "netlify",
+      "heading": "Netlify",
+      "items": [
+        { "name": "Functions overview", "url": "https://docs.netlify.com/build/functions/overview/", "note": "How the app's server code runs." },
+        { "name": "Functions API", "url": "https://docs.netlify.com/build/functions/api/", "note": "The handler format." },
+        { "name": "Functions configuration", "url": "https://docs.netlify.com/build/functions/configuration/", "note": "Routes and settings." },
+        { "name": "Background functions", "url": "https://docs.netlify.com/build/functions/background-functions/", "note": "Used for long deal searches." },
+        { "name": "Scheduled functions", "url": "https://docs.netlify.com/build/functions/scheduled-functions/", "note": "Not used. Searches are manual." },
+        { "name": "Environment variables", "url": "https://docs.netlify.com/build/functions/environment-variables/", "note": "Where keys are kept." },
+        { "name": "Netlify Blobs", "url": "https://docs.netlify.com/build/data-and-storage/netlify-blobs/", "note": "Where app data is stored." },
+        { "name": "Netlify Identity update", "url": "https://answers.netlify.com/t/netlify-identity-is-staying-feb-2026-reversal-what-changed-whos-affected-and-how-to-proceed/162733", "note": "Why login uses Supabase." }
+      ]
+    },
+    {
+      "id": "supabase",
+      "heading": "Supabase (login)",
+      "items": [
+        { "name": "API keys", "url": "https://supabase.com/docs/guides/getting-started/api-keys", "note": "Which keys are safe to use." },
+        { "name": "Passwords", "url": "https://supabase.com/docs/guides/auth/passwords", "note": "Email and password login." },
+        { "name": "Sessions", "url": "https://supabase.com/docs/guides/auth/sessions", "note": "How login sessions work." },
+        { "name": "Multi-factor login", "url": "https://supabase.com/docs/guides/auth/auth-mfa", "note": "The authenticator app code." },
+        { "name": "Sign in with Google", "url": "https://supabase.com/docs/guides/auth/social-sign-in/auth-google", "note": "Continue with Google." },
+        { "name": "Row level security", "url": "https://supabase.com/docs/guides/database/postgres/row-level-security", "note": "Who can read what." },
+        { "name": "Roles and access", "url": "https://supabase.com/docs/guides/api/custom-claims-and-role-based-access-control-rbac", "note": "How roles work." },
+        { "name": "Redirect URLs", "url": "https://supabase.com/docs/guides/auth/redirect-urls", "note": "Where login links may go." },
+        { "name": "JWTs", "url": "https://supabase.com/docs/guides/auth/jwts", "note": "How login tokens are checked." }
+      ]
+    },
+    {
+      "id": "anthropic",
+      "heading": "Anthropic (Claude)",
+      "items": [
+        { "name": "Web search tool", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool", "note": "How agents search for deals." },
+        { "name": "Structured outputs", "url": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs", "note": "Keeps deal results in one format." },
+        { "name": "Server tools", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools", "note": "Tools that run on Anthropic's side." },
+        { "name": "Tool use overview", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview", "note": "How agents call tools." },
+        { "name": "Strict tool use", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use", "note": "Checks tool inputs." },
+        { "name": "Stop reasons", "url": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons", "note": "Why a reply ended." },
+        { "name": "Streaming", "url": "https://platform.claude.com/docs/en/build-with-claude/streaming", "note": "Live chat replies." },
+        { "name": "Models", "url": "https://platform.claude.com/docs/en/about-claude/models/overview", "note": "The models agents use." },
+        { "name": "Pricing", "url": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "What searches and chats cost." },
+        { "name": "Rate limits", "url": "https://platform.claude.com/docs/en/api/rate-limits", "note": "Usage limits." },
+        { "name": "Workspaces", "url": "https://platform.claude.com/docs/en/manage-claude/workspaces", "note": "Spend limits." },
+        { "name": "Claude Code sub-agents", "url": "https://code.claude.com/docs/en/sub-agents", "note": "How the agent team is built." }
+      ]
+    },
+    {
+      "id": "github",
+      "heading": "GitHub",
+      "items": [
+        { "name": "Repository contents API", "url": "https://docs.github.com/en/rest/repos/contents", "note": "Reading files." },
+        { "name": "Git data API", "url": "https://docs.github.com/en/rest/git", "note": "How approved changes are committed." },
+        { "name": "Git trees", "url": "https://docs.github.com/en/rest/git/trees", "note": "Step one of a commit." },
+        { "name": "Git commits", "url": "https://docs.github.com/en/rest/git/commits", "note": "Step two of a commit." },
+        { "name": "Git refs", "url": "https://docs.github.com/en/rest/git/refs", "note": "Step three of a commit." },
+        { "name": "Personal access tokens", "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens", "note": "The limited token the app uses." }
+      ]
+    },
+    {
+      "id": "pwa",
+      "heading": "Install and alerts",
+      "items": [
+        { "name": "Making a PWA installable", "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable", "note": "What lets you install the app." },
+        { "name": "Web app manifest", "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest", "note": "The app's name and icons." },
+        { "name": "Trigger the install prompt", "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/How_to/Trigger_install_prompt", "note": "The Install button." },
+        { "name": "Web Push on iPhone", "url": "https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/", "note": "Why iPhone needs the Home Screen first." },
+        { "name": "Installing web apps", "url": "https://web.dev/learn/pwa/installation#webapks", "note": "Install on Android." }
+      ]
+    },
+    {
+      "id": "access",
+      "heading": "Accessibility and testing",
+      "items": [
+        { "name": "WCAG 2.2", "url": "https://www.w3.org/TR/WCAG22/", "note": "The accessibility standard we follow." },
+        { "name": "Target size", "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html", "note": "Why buttons are large." },
+        { "name": "Playwright accessibility testing", "url": "https://playwright.dev/docs/accessibility-testing", "note": "How we test it." },
+        { "name": "axe-core", "url": "https://github.com/dequelabs/axe-core", "note": "The accessibility checker." }
+      ]
+    }
+  ]
+}

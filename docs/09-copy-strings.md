@@ -50,7 +50,7 @@ Money format: `32¢` under $1, `$15.98` from $1 up. A lead is never called a pri
 
 | Key | Text | Status |
 |---|---|---|
-| `deals.empty` | No deals yet. Run a search from Items to find some. | Existing example |
+| `deals.empty` | No deals yet. Tap Find deals, or add a price you saw. | **New** (the old text pointed to an Items tab that no longer exists) |
 | `offline.banner` | You're offline. Showing prices from {time}. | Existing example |
 | `error.save` | Couldn't save. Your entry is kept. Try again. | Existing example |
 | `lead.badge` | Possible deal: check the price | Existing (brand skill) |
@@ -70,7 +70,7 @@ and never say which part of a login was wrong.
 | `auth.login.forgot_link` | Forgot password? |
 | `auth.login.to_signup` | New here? Create an account |
 | `auth.signup.title` | Create an account |
-| `auth.signup.password_hint` | At least 8 characters. A short phrase is easy to remember. |
+| `auth.signup.password_hint` | At least 12 characters. A short phrase is easy to remember. (Fixed from 8, ADR 0003 §9) |
 | `auth.signup.button` | Create account |
 | `auth.signup.to_login` | Have an account? Log in |
 | `auth.check_email.title` | Check your email |
@@ -99,5 +99,35 @@ and never say which part of a login was wrong.
 | `auth.mfa.prompt` | Enter the 6-digit code from your authenticator app to approve. |
 | `auth.mfa.wrong_code` | That code didn't work. Codes change every 30 seconds. Try the new one. |
 
-The password-length hint is `ASSUMPTION:` until Nora sets the Supabase
+The password-length hint (12) is `ASSUMPTION:` until Nora sets the Supabase
 minimum password length; the hint must match it.
+
+## Wave 1 build (2026-12-13)
+
+The strings file is `src/strings/en.json`: one flat file, dotted keys, `{name}`
+placeholders, rendered with `textContent` only. Money and times arrive
+formatted from Leo's formatter. How it works: `src/content/how-it-works.json`.
+Resources: `data/resources.json` (public, no business data).
+
+**Status:** every key not in the tables above is **New** and needs the owner's
+OK before launch. That covers deals, deal-card labels, warnings, price entry,
+find deals, history, favorites, trip, settings, alerts (in-app), toasts,
+offline, install, errors, MFA, `console.*`, `how.*` and `resources.*`.
+
+**Key groups:** `app brand home nav header footer loading search deals deal lead
+action price find history favorites trip settings alerts push warning toast
+offline install error auth console how resources`. Wren's `docs/design/flows.md`
+§5 lists `trips.*`; the file uses `trip.*`. Wren's `search.*` covers both
+product search and the paid search (`search.budget_hit`, `search.error`).
+
+**Length limits** are Wren's (flows.md §6): tab 9, button 24, chip/badge 22,
+title 28, toast 60, banner 90, error 110, field label 24 and hint 70, alert row 100,
+push 40/110, dialog 40/140. Not machine-checked yet (see handoffs).
+
+**Rules kept:** no exclamation marks; never "best" or "#1"; no health words;
+a lead is never called a price; `warning.*` texts take thresholds as
+placeholders so they match settings; Approve text names the commit and the
+build, not "deploy" alone.
+
+**Open for the owner:** exact D13 profit alert text; the 12 warning texts
+(`warning.*`, including `free_shipping_needs_order`); all login wording.

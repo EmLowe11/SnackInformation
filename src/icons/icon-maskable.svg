@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Royal Replenish crest (placeholder, maskable)">
+  <!-- Maskable: full-bleed brown; all artwork sits inside the central 80% safe circle (radius 205 around 256,256). -->
+  <rect width="512" height="512" fill="#3b2412"/>
+  <g transform="translate(256 262) scale(0.62) translate(-256 -256)">
+    <path d="M136 322 L120 190 L204 248 L256 156 L308 248 L392 190 L376 322 Z" fill="#c8a97e"/>
+    <rect x="136" y="338" width="240" height="32" rx="8" fill="#c8a97e"/>
+    <circle cx="120" cy="178" r="16" fill="#c8a97e"/>
+    <circle cx="256" cy="140" r="18" fill="#c8a97e"/>
+    <circle cx="392" cy="178" r="16" fill="#c8a97e"/>
+    <circle cx="256" cy="296" r="16" fill="#3b2412"/>
+    <circle cx="196" cy="304" r="10" fill="#3b2412"/>
+    <circle cx="316" cy="304" r="10" fill="#3b2412"/>
+  </g>
+</svg>
