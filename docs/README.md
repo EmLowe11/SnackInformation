@@ -24,6 +24,7 @@ Research date: 2026-12-13.
 | [05-architecture.md](05-architecture.md) | Static site + Functions + Blobs architecture, data model, env vars, headers |
 | [06-agent-console-and-security.md](06-agent-console-and-security.md) | Agent registry from `.claude/agents`, chat, propose/approve/commit flow, login, token, path allow-list, rate and spend limits |
 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test layers and cases; WCAG 2.2 AA checklist and tooling |
+| [08-owner-decisions.md](08-owner-decisions.md) | Owner's answers to the open questions (all still OPEN), with working defaults |
 | [expert-roster.md](expert-roster.md) | The 15 agents that design, build, test, ship and run the app, their skills (S1–S26) and Console tools |
 
 ## Decisions in brief
@@ -54,6 +55,8 @@ Research date: 2026-12-13.
    spend limits; no secrets ever in the browser.
 
 ## Before building, confirm with the owner
+
+Answers and working defaults are tracked in [08-owner-decisions.md](08-owner-decisions.md).
 
 - Which stores they actually use and their memberships (Sam's Club Plus? Costco?).
 - Machine locations by county (Seminole vs Orange) for the tax divisor; card

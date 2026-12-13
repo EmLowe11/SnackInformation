@@ -1,0 +1,78 @@
+# Snack Deal Finder: team guide
+
+Snack Deal Finder is a PWA for **Royal Replenish, LLC**, an owner-run vending
+business in Sanford and north Orlando, FL. For each snack and drink it shows
+the real cost per unit and the profit per item, where to buy it, and a direct
+link. It keeps price history and sends price-drop alerts. An Agent Console
+lets the owner chat with these agents and approve code changes.
+
+**Architecture (decided):** a static front end on Netlify, Netlify Functions
+for the Claude and GitHub calls, Netlify Blobs for data, and no other servers.
+
+## Read first
+
+- `docs/README.md`: index of the research and decisions
+- `docs/08-owner-decisions.md`: the owner's answers. Open items use working defaults labeled `ASSUMPTION:`
+- `docs/expert-roster.md`: who does what, and which skills each agent has
+- `knowledge/jade/`: brand and marketing files (Jade reads these)
+
+## The team
+
+There are 15 project subagents in `.claude/agents/` and 27 shared project
+skills in `.claude/skills/`. Each agent preloads its skills through the
+`skills:` field in its frontmatter.
+
+| Agent | Job |
+|---|---|
+| `orchestrator` | Runs the team: plans, delegates, routes handoffs, enforces gates, reports to the owner |
+| `meta-agent` | Builds and improves the agents and skills |
+| `software-architect` | Owns the design, the data model and decision records |
+| `price-data-integrator` | Connects the approved price and product sources |
+| `deal-finder` | Finds current deals with price, shipping, units, store, membership and link |
+| `pricing-margin-analyst` | Owns cost per unit, profit per item and the Florida tax divisor |
+| `pwa-mobile-expert` | Install, offline and Web Push on iPhone and Android |
+| `security-expert` | Reviews everything and **can block a release** |
+| `agent-console-engineer` | Agent Console: chat, proposals, approve and GitHub commit |
+| `ui-designer-apple-liquid-glass` (**Sable**) | Visual design in the Liquid Glass style |
+| `ux-designer-apple-hig` (**Wren**) | Flows and screens to Apple's HIG |
+| `qa-engineer` | Tests and release sign-off |
+| `netlify-engineer` | Build, deploy, config, env vars, rollbacks |
+| `jade-vending-marketing` (**Jade**) | Owns the app's wording, brand and promotions |
+| `app-engineer` | Builds the core app features |
+
+## How the team works
+
+- **The orchestrator runs the team.** For any multi-step goal, start with the
+  `orchestrator` agent, or run it as the main agent with
+  `claude --agent orchestrator`. When you lead directly, follow the same rules.
+- **The orchestrator runs experts in parallel.** Independent tasks are
+  launched together in one turn (for example Wren, Sable and Jade on a screen,
+  or security-expert and qa-engineer on a change). Tasks run in sequence only
+  when one needs another's output.
+- **Agents hand work to each other through the orchestrator.** Only the
+  orchestrator has the `Agent` tool. Other agents never call each other. They
+  end each report with handoff lines (`→ agent-name: request`), and the
+  orchestrator routes them. See the `team-handoff` skill.
+- **Workflow:** Plan → Design → Build → Gate (security review and QA
+  sign-off, both required) → Ship (deploy preview, then production) → Run.
+- **Owner approval:** nothing is pushed or deployed without the owner's say-so.
+  In the Agent Console, every change is committed only after the owner clicks
+  Approve.
+
+## Rules for every session
+
+- Never put secrets in the repo, the front end, logs or prompts. Keys live in
+  Netlify environment variables (Functions scope).
+- Money is integer cents. The server does all money math.
+- Agent leads are not prices until the owner confirms them.
+- Retailer terms: no scraping of club stores or retailers. Amazon Creators API
+  and Kroger API are excluded (see `docs/01-price-data-sources.md`).
+- Agent and skill files change only in reviewed Claude Code sessions (the
+  meta-agent owns them). The Console can't edit `.claude/**`,
+  `netlify/functions/**`, `netlify.toml`, `_headers`, `package.json`,
+  `.github/**` or `scripts/**`.
+- `personality` and `console_tools` in agent frontmatter are read by the
+  Agent Console. Claude Code ignores them. No agent has both `web_search` and
+  `propose_change`.
+- Record decisions in `docs/`. Record owner decisions in
+  `docs/08-owner-decisions.md`.

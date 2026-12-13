@@ -14,8 +14,8 @@ Canteen/Compass (Altamonte Springs branch; held the Seminole County contract), A
 **Win on:** local owner, fast service, cashless and telemetry, custom stock, trial terms.
 
 ## Detail
-- Market and data: `references/research/01-market.md`
-- Host types and buyers: `references/research/02-target-customers.md`
-- Competitors and how to beat them: `references/research/03-competitors.md`
+- Market and data: `knowledge/jade/01-market.md`
+- Host types and buyers: `knowledge/jade/02-target-customers.md`
+- Competitors and how to beat them: `knowledge/jade/03-competitors.md`
 
 Treat these figures as planning context. Check the "Open questions" in each file before relying on an exact number.

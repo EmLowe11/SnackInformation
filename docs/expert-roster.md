@@ -63,7 +63,7 @@ agent that **owns** the skill and keeps it up to date.
 | S7 | Claude web search | `web_search` tool, `max_uses`, domain filters, `user_location`, results and `page_age`, error objects, $10 per 1,000 searches | deal-finder★, agent-console-engineer, price-data-integrator |
 | S8 | Structured data and validation | JSON Schema for deals and proposals, strict tools, server-side validation, checking links against search results | software-architect★, deal-finder, agent-console-engineer, price-data-integrator, app-engineer |
 | S9 | Price sources and their terms | Open Food Facts API (User-Agent, rate limits), Open Prices, Kroger and Amazon license limits, club store and Walmart terms, Vistar ordering | price-data-integrator★, deal-finder, security-expert, software-architect |
-| S10 | Web research and source checking | Finding retailer product pages, judging how fresh a page is, flagging uncertain data as a "lead" | deal-finder★, price-data-integrator, pricing-margin-analyst |
+| S10 | Web research and source checking | Finding retailer product pages, judging how fresh a page is, flagging uncertain data as a "lead" | deal-finder★, price-data-integrator, pricing-margin-analyst, jade-vending-marketing |
 | S11 | Money math and Florida vending tax | Integer cents, landed cost per unit, allocating shipping and pickup, membership spread over units, profit per item, county divisors | pricing-margin-analyst★, app-engineer, qa-engineer, price-data-integrator |
 | S12 | Netlify Functions | v2 handler, `config` (path, method, `rateLimit`, background, schedule), 60 s / 30 s / 15 min limits, streaming, `waitUntil` | netlify-engineer★, agent-console-engineer, app-engineer, software-architect, security-expert, price-data-integrator |
 | S13 | Netlify Blobs | Stores and keys, append-only history, strong vs eventual consistency, conditional writes | software-architect★, app-engineer, netlify-engineer, agent-console-engineer, price-data-integrator |
@@ -80,26 +80,48 @@ agent that **owns** the skill and keeps it up to date.
 | S24 | Agent safety | Prompt-injection defense, separating `web_search` from `propose_change`, path allow-list, human approval of every commit | security-expert★, agent-console-engineer, meta-agent, orchestrator |
 | S25 | Rate and spend limits | Netlify `rateLimit`, daily quotas, budget ledger from `usage`, Claude Console workspace spend limit, kill switch | security-expert★, agent-console-engineer, netlify-engineer, orchestrator, deal-finder (stays within `max_uses`) |
 | S26 | Testing | Vitest unit tests, function tests, recorded Claude responses, Playwright end-to-end tests, axe, real-device checks | qa-engineer★, app-engineer, agent-console-engineer, pwa-mobile-expert, pricing-margin-analyst (test cases) |
+| S27 | Team handoff *(added with the agent files)* | Report shape, `→ agent: request` handoff lines, routing everything through the orchestrator | orchestrator★, **all 15 agents** |
 
 ### Skills per agent (the same data, read the other way)
 
 | Agent | Skills |
 |---|---|
-| orchestrator | S1★, S2★, S3, S5, S14, S24, S25 |
-| meta-agent | S1, S2, S3★, S4★, S6, S24 |
-| software-architect | S2, S5★, S6, S8★, S9, S12, S13★, S23 |
-| price-data-integrator | S1, S6, S7, S8, S9★, S10, S11, S12, S13 |
-| deal-finder | S1, S4, S6, S7★, S8, S9, S10★, S25 |
-| pricing-margin-analyst | S1, S10, S11★, S22, S26 |
-| pwa-mobile-expert | S16, S17★, S18, S20, S26 |
-| security-expert | S6, S9, S12, S14, S15, S23★, S24★, S25★ |
-| agent-console-engineer | S3, S6★, S7, S8, S12, S13, S15★, S16, S20, S23, S24, S25, S26 |
-| ui-designer-apple-liquid-glass (Sable) | S16, S18, S19★, S20, S21 |
-| ux-designer-apple-hig (Wren) | S1, S17, S18★, S19, S20★, S21 |
-| qa-engineer | S4, S11, S14, S17, S20, S26★ |
-| netlify-engineer | S5, S12★, S13, S14★, S15, S17, S23, S25 |
-| jade-vending-marketing (Jade) | S1, S18, S19, S20, S21★, S22★ |
-| app-engineer | S5, S8, S11, S12, S13, S16★, S17, S20, S23, S26 |
+| orchestrator | S1★, S2★, S3, S5, S14, S24, S25, S27★ |
+| meta-agent | S1, S2, S3★, S4★, S6, S24, S27 |
+| software-architect | S2, S5★, S6, S8★, S9, S12, S13★, S23, S27 |
+| price-data-integrator | S1, S6, S7, S8, S9★, S10, S11, S12, S13, S27 |
+| deal-finder | S1, S4, S6, S7★, S8, S9, S10★, S25, S27 |
+| pricing-margin-analyst | S1, S10, S11★, S22, S26, S27 |
+| pwa-mobile-expert | S16, S17★, S18, S20, S26, S27 |
+| security-expert | S6, S9, S12, S14, S15, S23★, S24★, S25★, S27 |
+| agent-console-engineer | S3, S6★, S7, S8, S12, S13, S15★, S16, S20, S23, S24, S25, S26, S27 |
+| ui-designer-apple-liquid-glass (Sable) | S16, S18, S19★, S20, S21, S27 |
+| ux-designer-apple-hig (Wren) | S1, S17, S18★, S19, S20★, S21, S27 |
+| qa-engineer | S4, S11, S14, S17, S20, S26★, S27 |
+| netlify-engineer | S5, S12★, S13, S14★, S15, S17, S23, S25, S27 |
+| jade-vending-marketing (Jade) | S1, S10, S18, S19, S20, S21★, S22★, S27 |
+| app-engineer | S5, S8, S11, S12, S13, S16★, S17, S20, S23, S26, S27 |
+
+### Skill files
+
+Each skill is a project skill at `.claude/skills/<name>/SKILL.md` and is preloaded into its agents through the `skills:` field of `.claude/agents/<agent>.md`.
+
+| # | Skill directory | | # | Skill directory |
+|---|---|---|---|---|
+| S1 | `royal-replenish-context` | | S2 | `project-orchestration` |
+| S3 | `agent-authoring` | | S4 | `agent-evaluation` |
+| S5 | `architecture-decisions` | | S6 | `claude-api-integration` |
+| S7 | `claude-web-search` | | S8 | `structured-data-validation` |
+| S9 | `price-sources-and-terms` | | S10 | `web-research-verification` |
+| S11 | `money-math-florida-tax` | | S12 | `netlify-functions` |
+| S13 | `netlify-blobs` | | S14 | `netlify-build-deploy` |
+| S15 | `github-commits-api` | | S16 | `front-end-engineering` |
+| S17 | `pwa-mobile` | | S18 | `apple-hig-ux` |
+| S19 | `liquid-glass-visual` | | S20 | `accessibility-wcag` |
+| S21 | `brand-voice-ux-writing` | | S22 | `promotions-merchandising` |
+| S23 | `app-security` | | S24 | `agent-safety` |
+| S25 | `rate-spend-limits` | | S26 | `testing` |
+| S27 | `team-handoff` | | | |
 
 ## 3. Agents inside the deployed Agent Console
 

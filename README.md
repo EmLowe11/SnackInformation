@@ -1,25 +1,9 @@
-# Jade's knowledge folder: Marketing & Promotions Lead (`vending-marketing`)
+# SnackInformation
 
-Jade reads **everything in this folder before answering**. Put documents here that make Jade smarter about *your* business, beyond the general research in `docs/`.
+Getting snack information for vending: **Snack Deal Finder**, a PWA on Netlify
+for Royal Replenish, LLC (Sanford and north Orlando, FL).
 
-## What belongs here
-- Approved business name, tagline and brand guide
-- Past campaigns and what worked
-- Host testimonials and photos (with permission)
-- Chamber and event calendar notes
-
-## What does NOT belong here
-- Passwords, API keys, bank or card numbers, SSNs, or other secrets. This folder is committed to GitHub.
-- Private sales ledgers and exports. Those go in `finance/`, which is git-ignored.
-- Personal details of private individuals (home addresses, personal cell numbers).
-- General research that every agent needs. That goes in `docs/`.
-
-## How to add a document
-1. Save it here as Markdown, text, CSV or PDF. Name it `YYYY-MM-DD-short-topic.md` (e.g., `2026-12-05-call-with-tax-collector.md`).
-2. Add one line to **Contents** below. If there are more than 10 files, Jade reads this list first and opens the most relevant ones.
-3. Newer, dated documents win over older ones. Mark outdated files `SUPERSEDED` at the top instead of deleting them.
-
-## Contents
-- `Royal Replenish, LLC Business Card.pdf`: current business card (owner-supplied)
-- `RoyalReplenish Brochures - 2.png.png`: current brochure (owner-supplied)
-- `2026-12-02-brochure-review.md`: team review of the card and brochure: wording fixes, missing items, deal sheet (pending owner approval)
+- `CLAUDE.md`: how the agent team works
+- `docs/`: research, architecture, owner decisions and the expert roster
+- `.claude/agents/`: the 15 agents; `.claude/skills/`: their shared skills
+- `knowledge/jade/`: brand and marketing files for Jade
