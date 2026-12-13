@@ -1,4 +1,8 @@
-// Vitest example. Run from a folder that has vitest installed:  npx vitest run format-money.test.mjs
+// VITEST SYNTAX DEMO ONLY. It tests small helpers defined in this file, NOT the app's money code.
+// The real money code and its tests are in knowledge/pricing-margin-analyst/examples/money.mjs
+// (and money.test.mjs). Use this file only to see describe/it/expect in Vitest.
+// Run from a folder OUTSIDE the repo that has vitest installed (copy this file there):
+//   npx vitest run format-money.test.mjs
 import { describe, it, expect } from 'vitest';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
