@@ -244,7 +244,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ['docs/k.md', '-----BEGIN PRIVATE KEY-----', 'secret-looking content'],
     ['src/a.js', 'const s = "sb_secret_abc123"', 'secret-looking content'],
     ['src/a.js', 'const k = "service_role"', 'secret-looking content'],
-    ['src/a.js', 'const j = "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig"', 'secret-looking content'],
+    ['src/a.js', 'const j = "' + ['eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'sig'].join('.') + '"', 'secret-looking content'],
     ['docs/04.md', 'A service worker caches the app shell.', null],   // prose in docs is fine
     ['src/a.js', 'const msg = "Service unavailable. Worker busy."', null],
     ['src/copy.json', '{"title":"Know your cost before you buy"}', null],

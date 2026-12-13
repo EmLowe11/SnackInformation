@@ -107,6 +107,11 @@ export async function main(argv = process.argv.slice(2)) {
   const webpush = wp.default ?? wp;
   const env = devEnv(ports, webpush.generateVAPIDKeys());
   const closers = await startMocks(ports);
+  // Quinn's harness reads this file for the URLs (app, mocks, static server).
+  const lo = (p) => `http://127.0.0.1:${p}`;
+  const urlsFile = join(run, 'urls.json');
+  writeFileSync(urlsFile, JSON.stringify({ app: `http://localhost:${ports.app}`, supabase: lo(ports.supabase), anthropic: lo(ports.anthropic), github: lo(ports.github), staticServer: lo(ports.staticServer), pid: process.pid }, null, 2));
+  console.log(`dev: urls in ${urlsFile}`);
 
   const bin = process.env.NETLIFY_BIN || join(ROOT, 'node_modules', '.bin', 'netlify');
   const childEnv = { ...process.env, ...env, CI: 'true', NETLIFY_AUTH_TOKEN: '' };

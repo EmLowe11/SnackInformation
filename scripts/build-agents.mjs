@@ -5,8 +5,8 @@
 // Each agent's server-side system prompt = a short Console preamble + the agent
 // file body + the full text of every skill in its `skills:` list + the text files
 // in its `knowledge:` folder (.md .mjs .sql .json only; no PDF, PNG or other
-// binaries), capped at PROMPT_CAP_BYTES (docs/10 §0). Knowledge files that don't
-// fit are listed by name in the prompt and in the registry.
+// binaries), sorted README → docs/ → examples/ → rest. Over PROMPT_CAP_BYTES the
+// build FAILS with the agent name and size (ADR 0004 §3): it never truncates.
 //
 // The output is read only by functions (bundled through a static import in
 // _lib/agents.ts). It must never be published: this script refuses an output
@@ -185,39 +185,30 @@ export async function buildPrompt(root, agent, body) {
     parts.push('', `# Skill: ${s}`, skillBody);
   }
   let prompt = parts.join('\n');
-  if (bytes(prompt) > PROMPT_CAP_BYTES) throw new Error(`${agent.name}: body and skills alone exceed ${PROMPT_CAP_BYTES} bytes`);
 
   const included = [];
-  const omitted = [];
-  let knowledgeDir = agent.knowledge;
+  const knowledgeDir = agent.knowledge;
   if (knowledgeDir) {
     const abs = resolve(root, knowledgeDir);
     let st;
     try { st = await lstat(abs); } catch { throw new Error(`${agent.name}: knowledge folder ${knowledgeDir} not found`); }
     if (!st.isDirectory() || !(await insideRoot(root, abs))) throw new Error(`${agent.name}: knowledge must be a real folder in the repo`);
-    const files = await listKnowledge(root, abs);
-    const header = `\n\n# Knowledge folder (${knowledgeDir})\nThese are your notes from official documentation. Prefer them over memory.`;
-    prompt += header;
-    // Reserve room for the omitted-files note.
-    const reserve = 2048;
-    for (const f of files) {
+    prompt += `\n\n# Knowledge folder (${knowledgeDir})\nThese are your notes from official documentation. Prefer them over memory.`;
+    for (const f of await listKnowledge(root, abs)) {
       const rel = relative(root, f).split(sep).join('/');
       const text = (await readFile(f, 'utf8')).replace(/\r\n/g, '\n');
-      const block = `\n\n## File: ${rel}\n\`\`\`\`\n${text.trimEnd()}\n\`\`\`\``;
-      if (bytes(prompt) + bytes(block) + reserve <= PROMPT_CAP_BYTES) {
-        prompt += block;
-        included.push(rel);
-      } else omitted.push(rel);
+      prompt += `\n\n## File: ${rel}\n\`\`\`\`\n${text.trimEnd()}\n\`\`\`\``;
+      included.push(rel);
     }
-    if (omitted.length) {
-      let note = `\n\n(Not included here because of size: ${omitted.join(', ')}.)`;
-      if (bytes(prompt) + bytes(note) > PROMPT_CAP_BYTES) note = `\n\n(${omitted.length} knowledge files not included because of size.)`;
-      prompt += note;
-    }
+  }
+  // ADR 0004 §3: over the cap fails the build with the agent name and size. Never truncate.
+  const size = bytes(prompt);
+  if (size > PROMPT_CAP_BYTES) {
+    throw new Error(`${agent.name}: system prompt is ${size} bytes (${(size / 1024).toFixed(1)} KB), over the ${PROMPT_CAP_BYTES / 1024} KB cap (ADR 0004 §3). Trim its knowledge folder or skills in a reviewed session.`);
   }
   const bad = findSecret(prompt);
   if (bad) throw new Error(`${agent.name}: secret-looking text in the prompt (${bad}); remove it from the agent, skill or knowledge files`);
-  return { prompt, included, omitted };
+  return { prompt, included };
 }
 
 export async function buildRegistry(root) {
@@ -230,7 +221,7 @@ export async function buildRegistry(root) {
     const { fm, body } = parseFrontmatter(text);
     const a = checkAgent(fm, file);
     if (!body) throw new Error(`${file}: empty body`);
-    const { prompt, included, omitted } = await buildPrompt(root, a, body);
+    const { prompt, included } = await buildPrompt(root, a, body);
     agents.push({
       name: a.name,
       displayName: a.displayName,
@@ -242,7 +233,6 @@ export async function buildRegistry(root) {
       knowledge: a.knowledge,
       skills: a.skills,
       knowledgeFiles: included,
-      omittedKnowledgeFiles: omitted,
       promptBytes: bytes(prompt),
       promptSha256: createHash('sha256').update(prompt).digest('hex'),
       systemPrompt: prompt,
@@ -276,8 +266,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const reg = await writeRegistry(root, out);
     for (const a of reg.agents) {
       const tools = a.consoleTools.join(',') || 'chat only';
-      const om = a.omittedKnowledgeFiles.length ? `, ${a.omittedKnowledgeFiles.length} knowledge files over the cap` : '';
-      console.log(`  ${a.name.padEnd(32)} ${a.model.padEnd(7)} ${a.effort.padEnd(7)} ${tools.padEnd(15)} ${Math.round(a.promptBytes / 1024)} KB${om}`);
+      console.log(`  ${a.name.padEnd(32)} ${a.model.padEnd(7)} ${a.effort.padEnd(7)} ${tools.padEnd(15)} ${(a.promptBytes / 1024).toFixed(1)} KB`);
     }
     console.log(`build-agents: wrote ${reg.agents.length} agents to ${relative(root, out)}`);
   } catch (e) {

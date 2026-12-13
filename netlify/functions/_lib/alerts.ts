@@ -13,7 +13,7 @@
 // the push payload belong to Jade and Kai. Profit in the alert (D13) uses the default machine.
 import type { StoredDeal } from "./catalog.ts";
 import { findMachine, machineDivisor, machineFees, profitPerItem } from "./money.ts";
-import { type BlobStoreLike, moneySettings, pickMachineId } from "./settings.ts";
+import { type BlobStoreLike, pickMachineId } from "./settings.ts";
 import type { Alert, Product, Settings, Watch } from "./types.ts";
 
 export type AlertReason = "below" | "drop";
@@ -75,8 +75,7 @@ export async function raisePriceDropAlert(a: RaiseAlertArgs): Promise<Alert | nu
 
   let profitHc: number | null = null;
   if (a.product.vendPriceCents) {
-    const ms = moneySettings(a.settings);
-    const machine = findMachine(ms, pickMachineId(a.settings));
+    const machine = findMachine(a.settings, pickMachineId(a.settings));
     profitHc = profitPerItem({
       ...machineFees(machine),
       vendCents: a.product.vendPriceCents,

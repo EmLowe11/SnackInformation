@@ -18,7 +18,6 @@ export interface AgentRecord {
   knowledge: string | null;
   skills: string[];
   knowledgeFiles: string[];
-  omittedKnowledgeFiles: string[];
   promptBytes: number;
   promptSha256: string;
   systemPrompt: string;

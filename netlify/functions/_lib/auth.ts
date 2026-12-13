@@ -280,7 +280,7 @@ export async function guard(req: Request, context: Context | undefined | null, o
 // test reads the tag (routeTag) and fails on an untagged export.
 // ---------------------------------------------------------------------------
 
-export const ROUTE_TAG = Symbol.for('snack-deal-finder.route');
+export const ROUTE_TAG = Symbol.for('snack.route');
 
 export type RouteTag =
   | { kind: 'guarded'; need: Need; stepUp: boolean; reset: boolean; source: 'cookie' | 'bearer'; origin: boolean }

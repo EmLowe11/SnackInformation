@@ -13,19 +13,10 @@
 import { getDeployStore, getStore } from "@netlify/blobs";
 import { deployContextName, type DeployContextLike } from "./upstream.ts";
 
-export const STORE_NAMES = [
-  "products",
-  "prices",
-  "watch",
-  "alerts",
-  "push",
-  "deal-jobs",
-  "proposals",
-  "settings",
-  "usage",
-  "conversations",
-] as const;
-export type StoreName = (typeof STORE_NAMES)[number];
+import { BLOB_STORES, type BlobStoreName } from "./types.ts";
+
+export const STORE_NAMES = BLOB_STORES;
+export type StoreName = BlobStoreName;
 
 export interface OpenStoreOptions {
   /** "strong" for deal-jobs, proposals, settings and usage (ADR 0001). */

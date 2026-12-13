@@ -4,7 +4,7 @@
 // Owner: Nora (docs/10-build-plan.md §1).
 
 /** Auth-specific error codes not (yet) in types.ts ERROR_CODES (→ Iris). */
-export type AuthErrorCode = 'login_failed' | 'code_invalid' | 'already_enrolled';
+export type AuthErrorCode = 'login_failed' | 'code_invalid';
 
 /** Headers on every function response, errors included. */
 export function securityHeaders(): Record<string, string> {

@@ -16,7 +16,8 @@
 // confirms it (CLAUDE.md). Anything that records a deal (owner entry, Confirm, and
 // Miles's deal search) goes through `recordDeal` so the keys stay the same.
 import { openStore } from "./blobs.ts";
-import { dealView, findMachine, type DealInput, type MachineInput } from "./money.ts";
+import { dataHeaders, json, problem, readJson } from "./http.ts";
+import { dealView, findMachine, normalizeStore, type DealInput } from "./money.ts";
 import {
   type BlobStoreLike,
   type Checked,
@@ -25,7 +26,6 @@ import {
   checkInt,
   checkText,
   isPlainObject,
-  moneySettings,
   pickMachineId,
 } from "./settings.ts";
 import type { Deal, Fulfillment, Product, ProductCategory, Settings, StoreSetting, TaxKind, Watch } from "./types.ts";
@@ -243,14 +243,15 @@ export async function updateProduct(products: BlobStoreLike, id: string, patch: 
 // Deals (the one deal format, A15): owner entries, leads, history
 // ---------------------------------------------------------------------------
 
-/** A stored deal: the `Deal` of types.ts plus the two cost inputs `money.ts` reads. */
-export type StoredDeal = Deal & { couponCents?: number; purchaseTaxCents?: number };
+/** A stored deal is the `Deal` of types.ts (couponCents and purchaseTaxCents are null for agent leads). */
+export type StoredDeal = Deal;
 
 export const FULFILLMENTS: readonly Fulfillment[] = ["pickup", "shipping", "delivery", "in_store_only", "unknown"];
 
 export const historyKey = (productId: string, tail: string) => `h/${productId}/${tail}`;
-export const latestKey = (productId: string, storeId: string) => `latest/${productId}/${storeId}`;
-export const leadKey = (productId: string, storeId: string) => `lead/${productId}/${storeId}`;
+// The store part of a key is normalizeStore(store) ("samsclub"), never the raw name (types.ts).
+export const latestKey = (productId: string, store: string) => `latest/${productId}/${normalizeStore(store)}`;
+export const leadKey = (productId: string, store: string) => `lead/${productId}/${normalizeStore(store)}`;
 
 export interface PriceInput {
   productId: string;
@@ -288,7 +289,7 @@ export function validatePriceInput(raw: unknown, stores: readonly StoreSetting[]
   const bad = unknownKey(raw, PRICE_KEYS);
   if (bad) return { ok: false, error: bad };
   if (!isId(raw.productId)) return fail("productId", "bad_id");
-  if (typeof raw.store !== "string" || !stores.some((s) => s.id === raw.store && s.enabled)) return fail("store", "unknown_store");
+  if (typeof raw.store !== "string" || !stores.some((s) => s.id === raw.store)) return fail("store", "unknown_store");
   let url: string | null = null;
   if (raw.url !== undefined && raw.url !== null && raw.url !== "") {
     const u = checkHttpsUrl(raw.url, "url");
@@ -382,8 +383,7 @@ export function computeCost(
   now: Date,
 ): Checked<CostResult> {
   const shippingCents = draft.fulfillment === "pickup" || draft.fulfillment === "in_store_only" ? 0 : draft.shippingCents;
-  const ms = moneySettings(settings);
-  const machine: MachineInput = findMachine(ms, pickMachineId(settings));
+  const machine = findMachine(settings, pickMachineId(settings));
   const input: DealInput = {
     store: draft.store,
     salePriceCents: draft.salePriceCents,
@@ -396,7 +396,7 @@ export function computeCost(
     freeShippingOnlyInOrder: draft.freeShippingOnlyInOrder,
     status: "confirmed",
   };
-  const view = dealView(input, product, machine, ms, now);
+  const view = dealView(input, product, machine, settings, now);
   if (view.blocked || view.costPerUnitHc === null) {
     const field = view.blocked === "needs_pack_count" ? "unitsPerPack" : view.blocked === "needs_price" ? "salePriceCents" : "couponCents";
     return fail(field, view.blocked ?? "bad_price");
@@ -446,9 +446,9 @@ export function buildOwnerDeal(
       confirmedBy: userId,
       jobId: null,
       enteredBy: userId,
-      sample: false,
       couponCents: input.couponCents,
       purchaseTaxCents: input.purchaseTaxCents,
+      sample: false,
     },
   };
 }
@@ -459,7 +459,7 @@ export function buildOwnerDeal(
  * this function so the keys stay the same everywhere.
  */
 export async function recordDeal(prices: BlobStoreLike, deal: Deal): Promise<void> {
-  if (!isId(deal.productId) || !isId(deal.store)) throw new Error("bad deal keys");
+  if (!isId(deal.productId) || normalizeStore(deal.store) === "") throw new Error("bad deal keys");
   const tail = `${deal.checkedAt}-${rand6()}`;
   const res = await prices.setJSON(historyKey(deal.productId, tail), deal, { onlyIfNew: true });
   if (!res.modified) throw new Error("history key already exists");
@@ -534,7 +534,7 @@ export function validateConfirmInput(raw: unknown): Checked<ConfirmInput> {
 }
 
 export type ConfirmOutcome =
-  | { ok: true; deal: StoredDeal; alreadyConfirmed: boolean }
+  | { ok: true; deal: StoredDeal; alreadyConfirmed: boolean; previous: StoredDeal[] }
   | { ok: false; code: "not_found" | "invalid_field"; field?: string; detail?: string };
 
 /**
@@ -548,7 +548,6 @@ export async function confirmLead(
   dealId: string,
   input: ConfirmInput,
   settings: Settings,
-  product: Pick<Product, "id" | "name" | "vendPriceCents" | "taxKind"> | null,
   userId: string | null,
   now: Date,
 ): Promise<ConfirmOutcome> {
@@ -558,7 +557,7 @@ export async function confirmLead(
   if (!lead) {
     // Already confirmed? The confirmed copy keeps the lead's id.
     const done = (await readLatest(prices)).find((d) => d.id === dealId && d.status === "confirmed");
-    return done ? { ok: true, deal: done, alreadyConfirmed: true } : { ok: false, code: "not_found" };
+    return done ? { ok: true, deal: done, alreadyConfirmed: true, previous: [] } : { ok: false, code: "not_found" };
   }
   const merged = {
     store: lead.store,
@@ -571,8 +570,10 @@ export async function confirmLead(
     purchaseTaxCents: lead.purchaseTaxCents ?? 0,
     freeShippingOnlyInOrder: lead.freeShippingOnlyInOrder === true,
   };
-  const cost = computeCost(merged, product, settings, now);
+  const cost = computeCost(merged, null, settings, now);
   if (!cost.ok) return { ok: false, code: "invalid_field", field: cost.error.field, detail: cost.error.code };
+  // Read the confirmed prices BEFORE writing the new one: price-drop detection compares against them.
+  const previous = await readLatest(prices, lead.productId);
   const iso = now.toISOString();
   // The confirmed copy keeps the lead's id (the id the owner tapped) and its source `agent_lead`
   // (where it came from); status says it is now a price.
@@ -593,7 +594,7 @@ export async function confirmLead(
   // The lead pointer goes only if it still points at this lead (a newer lead stays).
   const pointer = await prices.get(leadKey(lead.productId, lead.store), { type: "json", consistency: "strong" });
   if (isPlainObject(pointer) && (pointer as any).id === lead.id) await prices.delete(leadKey(lead.productId, lead.store));
-  return { ok: true, deal, alreadyConfirmed: false };
+  return { ok: true, deal, alreadyConfirmed: false, previous };
 }
 
 // ---------------------------------------------------------------------------
@@ -687,4 +688,34 @@ export async function putWatch(
 
 export async function deleteWatch(watch: BlobStoreLike, productId: string): Promise<void> {
   if (isId(productId)) await watch.delete(watchKey(productId));
+}
+
+// ---------------------------------------------------------------------------
+// Route glue: small response helpers shared by the app routes
+// ---------------------------------------------------------------------------
+
+/** 200 for a GET of app data. Marked so the service worker may keep it for offline use (N28). */
+export const ok = (data: unknown): Response => json(data, { headers: dataHeaders() });
+
+/** A response to a write (POST, PUT, DELETE): never cached. */
+export const saved = (data: unknown, status = 200): Response => json(data, { status });
+
+/** 400 `invalid_field` naming the field, with a short machine reason ("unknown_store"). Never echoes input. */
+export const invalid = (e: FieldError): Response => json({ error: "invalid_field", field: e.field, reason: e.code }, { status: 400 });
+
+/** Open the app stores, or a 503 Response when the deploy context is missing or unknown. */
+export function tryStores(context: unknown): AppStores | Response {
+  try {
+    return openAppStores(context);
+  } catch (err) {
+    if ((err as { status?: number })?.status === 503) return problem(503, "unavailable");
+    throw err;
+  }
+}
+
+/** The JSON body of a write. With `optional`, an empty body (no content type) is `undefined`, not an error. */
+export async function bodyOf(req: Request, opts: { optional?: boolean; maxBytes?: number } = {}): Promise<{ data: unknown } | Response> {
+  if (opts.optional && !req.headers.get("content-type") && (req.headers.get("content-length") ?? "0") === "0") return { data: undefined };
+  const body = await readJson(req, opts.maxBytes ?? 16 * 1024);
+  return body instanceof Response ? body : { data: body.data };
 }

@@ -407,7 +407,7 @@ export interface DealInput {
   productId?: string;
   productName?: string;
   store: string;
-  url?: string;
+  url?: string | null;
   salePriceCents?: number | null;
   regularPriceCents?: number | null;
   unitsPerPack?: number | null;

@@ -2,9 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-// @ts-expect-error plain .mjs scripts
 import { build } from "../../scripts/build.mjs";
-// @ts-expect-error plain .mjs scripts
 import { scan } from "../../scripts/secret-scan.mjs";
 
 const dirs: string[] = [];
