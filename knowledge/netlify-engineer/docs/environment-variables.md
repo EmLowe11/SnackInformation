@@ -50,6 +50,7 @@ Updated 2026-12-13 for Supabase Auth (ADR 0003) and Vera's A17 fixes.
   `DEPLOY_URL` is available at runtime like `URL`; the saved note covers `URL`
   only. Confirm on the first deploy preview. Refuse to call if none is set.
 - **Removed:** `SESSION_SECRET`, `OWNER_PASSWORD_HASH` (D4 superseded by D7).
+- Previews use deploy-scoped Blobs stores only (`_lib/blobs.ts` `openStore`, Vera B21).
 - Why previews differ: a deploy preview runs code that isn't approved yet
   (including the "commit to a branch first" Console variant). It must not
   reach production logins, the Claude key or the GitHub token.
