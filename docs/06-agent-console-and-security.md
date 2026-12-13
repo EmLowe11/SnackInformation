@@ -321,4 +321,6 @@ names is built.
 | N27 | — | Reword the agent-safety skill once S22 lands |
 | N28 | Offline prices | Data routes send `Cache-Control: private, no-cache` plus `Netlify-CDN-Cache-Control: no-store`; the service worker refuses only `no-store` |
 | N29 | Approve | Approve request carries the TOTP code and the function verifies it for that request only |
+| S31 | Any function using Blobs | Unit tests: only `_lib/blobs.ts` imports `@netlify/blobs`; `openStore` picks the right store for production, deploy-preview, branch-deploy, `dev` and a missing context |
+| S32 | First PR with build or function changes | Widen the Q26 no-preview-before-review gate to `netlify/**`, `netlify.toml`, `package.json`, lockfiles and `scripts/**` |
 | N30 | — | Build the fake `ghp_` test value at runtime in path-allowlist.mjs |

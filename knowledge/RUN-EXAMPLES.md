@@ -40,6 +40,7 @@ NODE_PATH=<deps>/node_modules node --test knowledge/supabase-auth-engineer/examp
 NODE_PATH=<deps>/node_modules node knowledge/supabase-auth-engineer/examples/function-guard.mjs            # needs jose
 NODE_PATH=<deps>/node_modules node --test knowledge/supabase-auth-engineer/examples/function-guard.test.mjs   # needs jose
 NODE_PATH=<deps>/node_modules node knowledge/supabase-auth-engineer/examples/client-key-check.mjs          # needs @supabase/supabase-js
+cmp supabase/migrations/20261213000000_profiles_roles.sql knowledge/supabase-auth-engineer/examples/profiles-migration.sql   # the real migration must equal the tested example
 NODE_PATH=<deps>/node_modules node knowledge/qa-engineer/examples/mobile-a11y-check.mjs   # needs playwright + @axe-core/playwright
 # Vitest syntax demo: copy it to a scratch folder that has vitest installed, then run it there
 cp knowledge/qa-engineer/examples/format-money.test.mjs <scratch>/ && (cd <scratch> && npx vitest run format-money.test.mjs)

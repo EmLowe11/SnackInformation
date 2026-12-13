@@ -216,7 +216,7 @@ attacker's login a `super_admin`.
 5. If the owner instead signed up through the app: don't promote that
    account (an attacker may have pre-registered it and added their own TOTP
    factor, Vera S24). Delete it in Authentication → Users and create the
-   owner's account in the dashboard as in step 1.
+   owner's account in the dashboard as in step 2.
 
 No app screen or API can grant the role. Demote the same way with `role = 'user'`.
 - Demotion works at once: the guard reads `profiles` on every request (no role in the JWT).

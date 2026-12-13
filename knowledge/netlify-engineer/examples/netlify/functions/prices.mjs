@@ -1,5 +1,5 @@
 // GET /api/prices/:id  and  POST /api/prices  (Netlify Functions v2 style).
-// Store is injected for the local test; in Netlify it would be getStore("prices").
+// Store is injected for the local test; in Netlify it would be openStore("prices", context) from _lib/blobs.ts.
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-opener-policy': 'same-origin' } // _headers don't apply to functions

@@ -169,14 +169,14 @@ before shipping.
 ```ts
 // netlify/functions/deal-search.mts
 import Anthropic from "@anthropic-ai/sdk";
-import { getStore } from "@netlify/blobs";
-import type { Config } from "@netlify/functions";
+import { openStore } from "./_lib/blobs.ts";
+import type { Config, Context } from "@netlify/functions";
 
 const client = new Anthropic(); // reads ANTHROPIC_API_KEY from the Functions env
 
-export default async (req: Request) => {
+export default async (req: Request, context: Context) => {
   const { jobId, productId } = await req.json();      // guard: internal secret + super_admin token (ADR 0002, 0003)
-  const jobs = getStore({ name: "deal-jobs", consistency: "strong" });
+  const jobs = openStore("deal-jobs", context, { consistency: "strong" });
 
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: query }];
   let response;
