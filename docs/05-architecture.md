@@ -178,7 +178,8 @@ into the repo, a chat or a prompt.
    `SUPABASE_PUBLISHABLE_KEY`. Redeploy.
 9. **First login:** sign up in the app with your email (or Google), confirm
    the email, then in the Supabase SQL editor run
-   `update public.profiles set role = 'super_admin' where id = (select id from auth.users where email = '<your email>');`
+   `update public.profiles set role = 'super_admin' where id = (select id from auth.users where email = '<your email>' and email_confirmed_at is not null);`
+   It must say 1 row changed. Your account screen shows your user ID; it must match.
 10. **MFA:** in the app, set up an authenticator app (needed for Approve, Q23).
 11. **Preview project:** repeat steps 1 to 5 and 7 in a second Supabase
     project for deploy previews, and set its URL and publishable key as the

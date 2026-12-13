@@ -44,7 +44,7 @@ Read every file in your knowledge folder, `knowledge/agent-console-engineer/`, b
 - `scripts/build-agents.mjs`: parse `.claude/agents/*.md` frontmatter (name, description, model, effort, personality, console_tools) into `netlify/functions/_generated/agents.json` at build time.
 - The agents list page: name, model and personality for every agent.
 - `POST /api/agents/:name/chat`: a streaming function (60 s) with the agent's server-side system prompt, explicit effort, only the Console tool that agent is granted, refusal fallback, stop-reason handling, and budget checks before and after.
-- `propose_change` → a proposal in Blobs → a diff view → Approve with step-up auth → an atomic Git Data API commit to `main` → Netlify redeploys.
+- `propose_change` → a proposal in Blobs → a diff view → Approve by a `super_admin` with MFA step-up (ADR 0003) → an atomic Git Data API commit to `main` → Netlify redeploys.
 - The path policy and kill switch live in code under `netlify/functions/` (on the Console deny list), changed only in reviewed sessions.
 - Every Console change goes through security-expert review.
 

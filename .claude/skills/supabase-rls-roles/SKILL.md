@@ -12,7 +12,7 @@ user-invocable: false
 - **Sign-up trigger:** `after insert on auth.users` → `private.handle_new_user()`, `security definer set search_path = ''`, inserts only `id` (role defaults to `user`). A broken trigger blocks every sign-up: test it.
 - **Role guard trigger:** refuses any role set or change unless `current_user` is `postgres` (the SQL editor). It's the second wall if a grant is ever widened by mistake.
 - **Never** authorize on `raw_user_meta_data` / `user_metadata` (users can edit it). Never put a `security definer` function in `public` or another exposed schema. Views need `security_invoker = true`.
-- **Granting super_admin:** the owner runs `update public.profiles set role = 'super_admin' where id = (select id from auth.users where email = '<owner email>')` in the SQL editor. No app screen can do this.
+- **Granting super_admin:** the owner runs `update public.profiles set role = 'super_admin' where id = (select id from auth.users where email = '<owner email>' and email_confirmed_at is not null) (confirmed accounts only; check 1 row changed)` in the SQL editor. No app screen can do this.
 - **Tests:** `knowledge/supabase-auth-engineer/examples/profiles-rls.test.mjs` (PGlite) proves own-row reads, no role change, no insert or delete, the default role and the check constraint. Every new table gets the same kind of test.
 
 Details: `knowledge/supabase-auth-engineer/docs/row-level-security.md`, `docs/adr/0003-supabase-auth.md`.

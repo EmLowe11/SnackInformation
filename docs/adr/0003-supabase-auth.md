@@ -45,7 +45,7 @@ Netlify env vars `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (Functions
 scope; production and preview values differ, §10). **No Supabase secret key or
 `service_role` key exists in Netlify, the repo, the front end or any prompt.**
 The guard refuses to start if one is configured
-(`examples/function-guard.mjs`, `readAuthEnv`). Functions call Supabase
+(`knowledge/supabase-auth-engineer/examples/function-guard.mjs`, `readAuthEnv`). Functions call Supabase
 **as the signed-in user** (publishable key + the user's JWT), so RLS always applies.
 
 ### 3. Token storage (Q20, working default: option B)
@@ -53,7 +53,7 @@ The guard refuses to start if one is configured
 | Option | How | For | Against |
 |---|---|---|---|
 | A. supabase-js in the browser (default `localStorage`) | Official default; implicit or PKCE in the browser | Least code; Supabase's main path | Any script on the page can read the **refresh token**, which never expires. Agents propose front-end JS through the Console, so one bad approved change could steal a `super_admin` session for good. CSP must open `connect-src` to Supabase. Breaks Vera's rule "no tokens in localStorage" |
-| **B. Functions own the session in HttpOnly cookies (chosen)** | supabase-js runs **inside Netlify Functions**, PKCE flow, custom `storage`; tokens set as HttpOnly cookies | Browser JS never sees a token; CSP stays `connect-src 'self'`; fits the existing `/api` + cookie design and Vera's rule; tested (`examples/client-key-check.mjs`) | About 10 small auth routes to build; CSRF controls needed (planned anyway); Supabase calls the cookie route "limited support", so we follow its documented custom-`storage` hook and test it |
+| **B. Functions own the session in HttpOnly cookies (chosen)** | supabase-js runs **inside Netlify Functions**, PKCE flow, custom `storage`; tokens set as HttpOnly cookies | Browser JS never sees a token; CSP stays `connect-src 'self'`; fits the existing `/api` + cookie design and Vera's rule; tested (`knowledge/supabase-auth-engineer/examples/client-key-check.mjs`) | About 10 small auth routes to build; CSRF controls needed (planned anyway); Supabase calls the cookie route "limited support", so we follow its documented custom-`storage` hook and test it |
 | C. In-memory or `sessionStorage` in the browser | supabase-js with a non-persistent store | Shorter exposure | Still readable by page scripts; the owner signs in again on every app open, which is bad in a store aisle |
 
 **Why B:** the most valuable thing an attacker can steal is a `super_admin`
@@ -94,6 +94,12 @@ and Vera must sign off on the localStorage risk in writing.
 | `/api/auth/mfa/*` | POST | enroll, challenge, verify TOTP (Q23) | signed in |
 | `/api/me` | GET | `{ id, role, aal }` for the UI (decides which screens to show) | signed in |
 
+**GET never changes app state.** The access cookie is `SameSite=Lax`, so it
+rides along on cross-site top-level GETs; only `/api/auth/confirm` and
+`/api/auth/callback` act on a GET, and they only sign the browser in (the
+token hash or PKCE verifier is the proof). Every other change is a POST with
+an `Origin` check.
+
 "Continue with Google" is a **link** to `/api/auth/google`, not a form, so
 CSP `form-action 'self'` still holds. `next` and `redirectTo` are never taken
 from the request except as one of the allow-listed relative paths (no open redirect).
@@ -112,7 +118,7 @@ Before any work, each function (except the public auth routes above):
 Background functions get the user's access token forwarded by the sync
 function that queued them, plus `x-internal-secret`, and run the same guard
 (ADR 0002). There are no scheduled functions (D5: manual searches only), so
-every function has a user to check. Proven in `examples/function-guard.mjs`
+every function has a user to check. Proven in `knowledge/supabase-auth-engineer/examples/function-guard.mjs`
 (19 request cases plus config checks, including expired, wrong issuer, wrong audience, another key, `alg: none` and HS256).
 
 ### 6. Roles and the `profiles` table
@@ -120,10 +126,13 @@ every function has a user to check. Proven in `examples/function-guard.mjs`
   trigger creates the row with the default role and **never reads metadata**.
 - RLS: select own row only; no insert or delete for clients; update only of
   `display_name` (column privilege); a guard trigger refuses any role change
-  unless `current_user` is `postgres`. Proven in `examples/profiles-rls.test.mjs` (11 tests).
+  unless `current_user` is `postgres`. Proven in `knowledge/supabase-auth-engineer/examples/profiles-rls.test.mjs` (12 tests).
 - **`super_admin` is granted only by the owner**, in the Supabase SQL editor:
-  `update public.profiles set role = 'super_admin' where id = (select id from auth.users where email = '<owner email>');`
-  No app screen or API can grant it.
+  `update public.profiles set role = 'super_admin' where id = (select id from auth.users where email = '<owner email>' and email_confirmed_at is not null);`
+  Only a **confirmed** account can be promoted (someone could start a sign-up
+  with the owner's address but can't confirm it); the owner checks that one row
+  changed and that the ID matches the one on the app's account screen. No app
+  screen or API can grant it. Demote the same way with `role = 'user'`.
 - Demotion works at once: the guard reads `profiles` on every request (no role in the JWT).
   The custom-claims hook was rejected for that reason (`column-privileges-and-rbac.md`).
 

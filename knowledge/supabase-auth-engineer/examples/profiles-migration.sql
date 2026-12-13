@@ -83,6 +83,9 @@ create trigger protect_profile_role
   before insert or update on public.profiles
   for each row execute function private.protect_role();
 
--- Owner only, in the SQL editor, after signing up in the app:
+-- Owner only, in the SQL editor, after signing up AND confirming the email in the app.
+-- Only a confirmed account can be promoted: someone else could have started a
+-- sign-up with the owner's address but can't confirm it. Check that 1 row changed
+-- and that the id matches the one the app shows on the account screen.
 --   update public.profiles set role = 'super_admin'
---   where id = (select id from auth.users where email = '<owner email>');
+--   where id = (select id from auth.users where email = '<owner email>' and email_confirmed_at is not null);

@@ -20,6 +20,7 @@ const MOCK_SUPABASE = `
   create table auth.users (
     id uuid primary key default gen_random_uuid(),
     email text,
+    email_confirmed_at timestamptz,
     raw_user_meta_data jsonb not null default '{}',
     raw_app_meta_data jsonb not null default '{}'
   );
@@ -41,8 +42,9 @@ async function as(role, claims, sql, params = []) {
   });
 }
 const asUser = (sub, sql, params) => as('authenticated', { sub, role: 'authenticated' }, sql, params);
-const signUp = (id, email, meta = {}) => as('supabase_auth_admin', {},
-  `insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, email, JSON.stringify(meta)]);
+const signUp = (id, email, meta = {}, confirmed = true) => as('supabase_auth_admin', {},
+  `insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, $2, $3, $4)`,
+  [id, email, JSON.stringify(meta), confirmed ? new Date().toISOString() : null]);
 
 async function rejects(promise, code, message) {
   await assert.rejects(promise, (e) => {
@@ -109,9 +111,21 @@ test('only known roles are allowed', async () => {
   await rejects(db.query(`update public.profiles set role = 'SUPER_ADMIN' where id = $1`, [A]), '23514');
 });
 
+const PROMOTE = `update public.profiles set role = 'super_admin'
+  where id = (select id from auth.users where email = $1 and email_confirmed_at is not null)`;
+
+test('an unconfirmed account is never promoted by the owner\'s grant', async () => {
+  const C = '33333333-3333-4333-8333-333333333333';
+  await signUp(C, 'owner-lookalike@example.com', {}, false);
+  const r = await db.query(PROMOTE, ['owner-lookalike@example.com']);
+  assert.equal(r.affectedRows, 0);
+  const c = await db.query(`select role from public.profiles where id = $1`, [C]);
+  assert.equal(c.rows[0].role, 'user');
+});
+
 test('the owner makes a super_admin in SQL (role postgres), and the user sees it', async () => {
-  await db.query(`update public.profiles set role = 'super_admin'
-                  where id = (select id from auth.users where email = 'a@example.com')`);
+  const p = await db.query(PROMOTE, ['a@example.com']);
+  assert.equal(p.affectedRows, 1);
   const r = await asUser(A, `select role from public.profiles where id = $1`, [A]);
   assert.equal(r.rows[0].role, 'super_admin');
   const b = await asUser(B, `select role from public.profiles`);

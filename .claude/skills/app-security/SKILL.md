@@ -10,7 +10,7 @@ user-invocable: false
 - **Roles:** `user` (default, anyone can register) and `super_admin` (granted only by the owner in the SQL editor). Agents page, chat, Approve, paid searches and, until the owner decides, business data: `super_admin` only. Never authorize on `user_metadata` or on a role claim in the JWT.
 - **Keys:** only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. **No Supabase secret or `service_role` key anywhere**; the guard refuses to start if one is configured.
 - **Sessions:** tokens live only in cookies set by functions: `__Host-sb-access` (HttpOnly, Secure, SameSite=Lax, Path=/, 1 hour) and `__Secure-sb-refresh` (HttpOnly, Secure, SameSite=Strict, Path=/api/auth). No tokens in `localStorage`, URLs, logs or prompts. Refresh-token reuse detection on. Log out = `signOut({ scope: 'local' })` plus clearing cookies; offer "Sign out everywhere".
-- **CSRF:** `Origin` check (or `Sec-Fetch-Site: same-origin`) on every state-changing request, plus SameSite cookies; per-proposal nonce for Approve.
+- **CSRF:** `Origin` check (or `Sec-Fetch-Site: same-origin`) on every state-changing request, plus SameSite cookies; per-proposal nonce for Approve. **GET never changes app state** (the access cookie is Lax); only `/api/auth/confirm` and `/api/auth/callback` sign in on a GET.
 - **Step-up for Approve:** MFA (`aal2`, TOTP within 5 minutes) and a live `getUser()` check.
 - **Open registration:** sign-up, login and forgot password are rate-limited, always give enumeration-safe answers, and Confirm email stays on. A new account can reach nothing paid or private.
 - **Redirects:** exact URLs in the production Supabase allow list; our `next` parameter is one of a fixed list of relative paths.
