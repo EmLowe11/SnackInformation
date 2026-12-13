@@ -16,7 +16,7 @@ Sources (fetched 2026-12):
   let the page poll.
 
 - **Calling it from a sync function (ADR 0002):** build the URL from the
-  `SITE_URL` env var (or Netlify's `URL` / `DEPLOY_URL`), never from the
+  `APP_ORIGIN` env var (or Netlify's `URL` / `DEPLOY_URL`), never from the
   request's `Host` header. Send the user's access token and
   `x-internal-secret`; the background function checks both and is idempotent
   per `jobId`. See `environment-variables.md`.

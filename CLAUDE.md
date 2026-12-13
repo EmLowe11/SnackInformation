@@ -81,10 +81,12 @@ skills in `.claude/skills/`. Each agent preloads its skills through the
 - Retailer terms: no scraping of club stores or retailers. Amazon Creators API
   and Kroger API are excluded (see `docs/01-price-data-sources.md`).
 - Agent and skill files change only in reviewed Claude Code sessions (the
-  meta-agent owns them). The Console can't edit `.claude/**`, `knowledge/**`,
-  `CLAUDE.md`, `netlify/functions/**`, `supabase/**`, `netlify.toml`,
-  `_headers`, `_redirects`, `sw.js`, `package.json`, `.github/**`, `scripts/**`
-  or `docs/08-owner-decisions.md` (full list: `docs/06-agent-console-and-security.md` §4).
+  meta-agent owns them). The Console can't edit `.claude/**` and
+  `CLAUDE.md` or `CLAUDE.local.md` (nested ones too, at any depth), `knowledge/**`,
+  `netlify/functions/**`, `netlify/edge-functions/**`, `supabase/**`,
+  `netlify.toml`, `_headers`, `_redirects`, `package.json`, `.github/**`, `scripts/**`, the design docs (`docs/05`, `docs/06`, `docs/adr/**`,
+  the roster, `agent-brains`, `docs/08`), its own front end (`src/console/**`),
+  `sw.js` or any worker script. Full list and path rules: `docs/06-agent-console-and-security.md` §4.
 - `display_name`, `personality` and `console_tools` in agent frontmatter are read by the
   Agent Console. Claude Code ignores them. No agent has both `web_search` and
   `propose_change`.

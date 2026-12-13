@@ -51,9 +51,13 @@ unsafe and scope keys with values callers can't tamper with.
 
 ## Our choices
 
-- Strong consistency for `sessions`, `settings`, `budget` and `proposals`
-  (a stale read there is a bug). Eventual is fine for `catalog` and
-  `price-history` reads.
+- Store names are in ADR 0001 and `docs/05-architecture.md`: `products`, `prices`,
+  `watch`, `alerts`, `push`, `deal-jobs`, `proposals`, `settings`, `usage`. There is
+  no `sessions` store (Supabase holds sessions, ADR 0003) and budgets are env
+  vars, not a store (D5).
+- Strong consistency for `deal-jobs`, `proposals`, `settings` and `usage` (a
+  stale read there is a bug). Eventual is fine for `products`, `prices`,
+  `watch`, `alerts` and `push` reads.
 - Price history is append-only: one key per observation, never overwritten
   (`onlyIfNew`).
-- Counters and settings use `onlyIfMatch` with retry.
+- Counters (`usage`), `settings`, `proposals` and `deal-jobs` tasks use `onlyIfMatch` with retry.

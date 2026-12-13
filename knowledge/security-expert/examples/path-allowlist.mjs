@@ -31,7 +31,8 @@ const DENY = [
   /^docs\/05-architecture\.md$/, /^docs\/06-agent-console-and-security\.md$/,
   /^docs\/adr\//, /^docs\/expert-roster\.md$/, /^docs\/agent-brains\.md$/,
   /^docs\/08-owner-decisions\.md$/,                                       // only the owner's own answers, in reviewed sessions
-  /^src\/console\//,
+  // The Console front end and its HTML entry, under src/ and under public/ (doc 06 section 4)
+  /^(src|public)\/console\//, /^(src|public)\/agents\.html$/,
 ];
 const ALLOW = [/^src\//, /^public\//, /^docs\//, /^data\/[^/]+\.json$/];
 
@@ -76,7 +77,7 @@ export function checkPath(raw, existing = null) {
 // whole diff before Approve. A service worker or a secret must never arrive through
 // the Console; sw.js changes only in a reviewed Claude Code session.
 const SW_WORDS = /serviceworker|importscripts|service-worker-allowed/i;
-const SECRET_WORDS = /sk-ant-|ghp_|github_pat_|-----BEGIN|sb_secret_|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{10,}/;
+const SECRET_WORDS = /sk-ant-|ghp_|github_pat_|-----BEGIN|sb_secret_|service_role|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{10,}/;
 
 export function checkContent(path, text) {
   if (typeof text !== 'string') return 'bad content';
@@ -118,7 +119,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     'src/copy/empty-state.json': null,
     'docs/notes.md': null,
     'data/stores.json': null,
-    'data/settings.json': null,
     // existing deny list
     '.claude/agents/deal-finder.md': 'dot segment',
     'netlify/functions/commit.mts': 'denied path',
@@ -191,6 +191,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     'docs/agent-brains.md': 'denied path',
     'src/console/app.js': 'denied path',
     'src/Console/app.js': 'denied path',
+    'src/console/app.css': 'denied path',
+    'public/console/app.js': 'denied path',
+    'public/Console/diff.js': 'denied path',
+    'src/agents.html': 'denied path',
+    'src/Agents.HTML': 'denied path',
+    'public/agents.html': 'denied path',
+    // near misses stay allowed (only the exact Console paths are denied)
+    'src/index.html': null,
+    'public/icons/logo.svg': null,
+    'src/consoles/x.js': null,
+    'src/js/console.js': null,
+    'public/agents-list.html': null,
     'data/agents.json': 'denied path',
   };
 
@@ -230,6 +242,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ['src/a.js', 'github_pat_11ABC', 'secret-looking content'],
     ['docs/k.md', '-----BEGIN PRIVATE KEY-----', 'secret-looking content'],
     ['src/a.js', 'const s = "sb_secret_abc123"', 'secret-looking content'],
+    ['src/a.js', 'const k = "service_role"', 'secret-looking content'],
     ['src/a.js', 'const j = "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig"', 'secret-looking content'],
     ['docs/04.md', 'A service worker caches the app shell.', null],   // prose in docs is fine
     ['src/a.js', 'const msg = "Service unavailable. Worker busy."', null],

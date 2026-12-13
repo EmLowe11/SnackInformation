@@ -25,7 +25,7 @@ Updated 2026-12-13 for Supabase Auth (ADR 0003) and Vera's A17 fixes.
 | `INTERNAL_JOB_SECRET` | Functions | yes | **not set** | Second proof on sync → background calls (ADR 0002) |
 | `CLAUDE_MODEL` | Functions | optional | not needed | Override for one alias's model ID, so it can change without a code edit |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Functions | yes | **not set** | Web Push keys |
-| `SITE_URL` | Functions | `https://<site>.netlify.app` or custom domain | the preview URL (or use `DEPLOY_URL`) | Base for sync → background calls; never from the Host header |
+| `APP_ORIGIN` | Functions | `https://<site>.netlify.app` or custom domain | the preview URL (or use `DEPLOY_URL`) | Base for sync → background calls; never from the Host header |
 | `OFF_CONTACT` | Functions | yes | yes | Contact for the Open Food Facts User-Agent (the one name; `OFF_USER_AGENT` is retired) |
 | `DAILY_BUDGET_USD`, `MONTHLY_BUDGET_USD` | Functions | `2`, `25` (D5) | `0` | Budgets live only here, never in data files |
 | `AGENTS_ENABLED` | Functions | `true` | **`false`** | Kill switch |
@@ -41,11 +41,11 @@ Updated 2026-12-13 for Supabase Auth (ADR 0003) and Vera's A17 fixes.
   Example: `grep -rEn 'sk-ant-|github_pat_|sb_secret_|service_role' . --exclude-dir=node_modules --exclude-dir=.git`
   (allow-list the docs and the guard's own pattern list by path, not by
   weakening the pattern).
-- **`SITE_URL` for internal calls:** the sync function calls the background
-  function at `${SITE_URL}/.netlify/functions/<name>`, never at a URL built from
+- **`APP_ORIGIN` for internal calls:** the sync function calls the background
+  function at `${APP_ORIGIN}/.netlify/functions/<name>`, never at a URL built from
   the `Host` or `X-Forwarded-Host` header (ADR 0002 change: a forged Host would
   send the user token and `x-internal-secret` to an attacker). Source: our own
-  `SITE_URL` env var (Functions scope, per context), falling back to Netlify's
+  `APP_ORIGIN` env var (Functions scope, per context), falling back to Netlify's
   read-only `URL` (production) or `DEPLOY_URL` (the current deploy). ASSUMPTION:
   `DEPLOY_URL` is available at runtime like `URL`; the saved note covers `URL`
   only. Confirm on the first deploy preview. Refuse to call if none is set.
