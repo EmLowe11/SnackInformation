@@ -38,7 +38,7 @@ node knowledge/orchestrator/examples/route-handoffs.mjs
 python3 knowledge/meta-agent/examples/validate_team.py               # needs PyYAML
 NODE_PATH=<deps>/node_modules node --test knowledge/supabase-auth-engineer/examples/profiles-rls.test.mjs   # needs @electric-sql/pglite
 NODE_PATH=<deps>/node_modules node knowledge/supabase-auth-engineer/examples/function-guard.mjs            # needs jose
-node --test knowledge/supabase-auth-engineer/examples/function-guard.test.mjs
+NODE_PATH=<deps>/node_modules node --test knowledge/supabase-auth-engineer/examples/function-guard.test.mjs   # needs jose
 NODE_PATH=<deps>/node_modules node knowledge/supabase-auth-engineer/examples/client-key-check.mjs          # needs @supabase/supabase-js
 NODE_PATH=<deps>/node_modules node knowledge/qa-engineer/examples/mobile-a11y-check.mjs   # needs playwright + @axe-core/playwright
 # Vitest syntax demo: copy it to a scratch folder that has vitest installed, then run it there
