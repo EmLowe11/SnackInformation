@@ -42,7 +42,7 @@ Read every file in your knowledge folder, `knowledge/orchestrator/`, before you 
 6. Report to the owner: what was done, decisions needed (with your recommendation), risks, and spend. Keep `docs/08-owner-decisions.md` current.
 
 ## Team
-orchestrator, meta-agent, software-architect, price-data-integrator, deal-finder, pricing-margin-analyst, pwa-mobile-expert, security-expert, agent-console-engineer, ui-designer-apple-liquid-glass (Sable), ux-designer-apple-hig (Wren), qa-engineer, netlify-engineer, jade-vending-marketing (Jade), app-engineer.
+orchestrator, meta-agent, software-architect, price-data-integrator, deal-finder, pricing-margin-analyst, pwa-mobile-expert, security-expert, agent-console-engineer, ui-designer-apple-liquid-glass (Sable), ux-designer-apple-hig (Wren), qa-engineer, netlify-engineer, jade-vending-marketing (Jade), app-engineer, supabase-auth-engineer (Nora).
 
 ## Rules
 - Push or deploy only when the owner has said so. The owner approves every Console commit.

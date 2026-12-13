@@ -2,7 +2,8 @@
 
 **Decision (fixed):** Snack Deal Finder is a PWA on Netlify. It has a static
 front end, and Netlify Functions make the Claude and GitHub calls. There are
-no other servers. Data lives in Netlify Blobs (see
+no other servers. Login and roles use Supabase Auth, the one outside service
+(D7, [adr/0003-supabase-auth.md](adr/0003-supabase-auth.md)). Data lives in Netlify Blobs (see
 [05-architecture.md](05-architecture.md)).
 
 This roster lists the agents (experts) needed to design, build, test and
@@ -29,6 +30,15 @@ deploy the app and to run its Agent Console. Each agent becomes a file in
 | 13 | `netlify-engineer` | — | Runs the platform: build and deploy settings, Functions configuration and limits, Blobs, scheduled and background jobs, environment variables, headers, deploy previews and rollbacks. |
 | 14 | `jade-vending-marketing` (existing) | **Jade** | Marketing and promotions lead for Royal Replenish, LLC. Owns the app's wording, brand and promotions: every label, message, alert text and on-machine promo idea. |
 | 15 | `app-engineer` *(added)* | — | Builds the core app features: product catalog, price entry, price history, deal lists, the comparison and profit screens, and the alert logic, in the static front end and its Functions. |
+| 16 | `supabase-auth-engineer` *(added 2026-12-13)* | **Nora** | Owns Supabase Auth: email and password and Google sign-in, sessions, the `profiles` table and its RLS, the `super_admin` role, and the token and role check in every Netlify Function. |
+
+### Why Nora was added (2026-12-13)
+
+- The owner chose **Supabase Auth** with roles (D7). Login, RLS policies and
+  the per-function token check are a specialty where a quiet mistake hands a
+  stranger the owner's data or the Approve button. The security expert
+  reviews but doesn't build; the app and Console engineers build features,
+  not auth. One owner for auth keeps it consistent and tested.
 
 ### Why one agent was added, and no others
 
@@ -80,7 +90,9 @@ agent that **owns** the skill and keeps it up to date.
 | S24 | Agent safety | Prompt-injection defense, separating `web_search` from `propose_change`, path allow-list, human approval of every commit | security-expert★, agent-console-engineer, meta-agent, orchestrator |
 | S25 | Rate and spend limits | Netlify `rateLimit`, daily quotas, budget ledger from `usage`, Claude Console workspace spend limit, kill switch | security-expert★, agent-console-engineer, netlify-engineer, orchestrator, deal-finder (stays within `max_uses`) |
 | S26 | Testing | Vitest unit tests, function tests, recorded Claude responses, Playwright end-to-end tests, axe, real-device checks | qa-engineer★, app-engineer, agent-console-engineer, pwa-mobile-expert, pricing-margin-analyst (test cases) |
-| S27 | Team handoff *(added with the agent files)* | Report shape, `→ agent: request` handoff lines, routing everything through the orchestrator | orchestrator★, **all 15 agents** |
+| S27 | Team handoff *(added with the agent files)* | Report shape, `→ agent: request` handoff lines, routing everything through the orchestrator | orchestrator★, **all 16 agents** |
+| S28 | Supabase Auth *(added 2026-12-13)* | Email and password and Google sign-in with PKCE through Functions, HttpOnly cookie sessions, the token check in every function, publishable key only, redirect allow list, MFA step-up | supabase-auth-engineer★, security-expert, software-architect, agent-console-engineer, netlify-engineer, app-engineer, qa-engineer |
+| S29 | Supabase RLS and roles *(added 2026-12-13)* | `profiles` table, role check, sign-up trigger, select-own-row policy, column privileges and role guard, granting `super_admin` in SQL | supabase-auth-engineer★, security-expert, software-architect, app-engineer, qa-engineer |
 
 ### Skills per agent (the same data, read the other way)
 
@@ -88,19 +100,20 @@ agent that **owns** the skill and keeps it up to date.
 |---|---|
 | orchestrator | S1★, S2★, S3, S5, S14, S24, S25, S27★ |
 | meta-agent | S1, S2, S3★, S4★, S6, S24, S27 |
-| software-architect | S2, S5★, S6, S8★, S9, S12, S13★, S23, S27 |
+| software-architect | S2, S5★, S6, S8★, S9, S12, S13★, S23, S27, S28, S29 |
 | price-data-integrator | S1, S6, S7, S8, S9★, S10, S11, S12, S13, S27 |
 | deal-finder | S1, S4, S6, S7★, S8, S9, S10★, S25, S27 |
 | pricing-margin-analyst | S1, S10, S11★, S22, S26, S27 |
 | pwa-mobile-expert | S16, S17★, S18, S20, S26, S27 |
-| security-expert | S6, S9, S12, S14, S15, S23★, S24★, S25★, S27 |
-| agent-console-engineer | S3, S6★, S7, S8, S12, S13, S15★, S16, S20, S23, S24, S25, S26, S27 |
+| security-expert | S6, S9, S12, S14, S15, S23★, S24★, S25★, S27, S28, S29 |
+| agent-console-engineer | S3, S6★, S7, S8, S12, S13, S15★, S16, S20, S23, S24, S25, S26, S27, S28 |
 | ui-designer-apple-liquid-glass (Sable) | S16, S18, S19★, S20, S21, S27 |
 | ux-designer-apple-hig (Wren) | S1, S17, S18★, S19, S20★, S21, S27 |
-| qa-engineer | S4, S11, S14, S17, S20, S26★, S27 |
-| netlify-engineer | S5, S12★, S13, S14★, S15, S17, S23, S25, S27 |
+| qa-engineer | S4, S11, S14, S17, S20, S26★, S27, S28, S29 |
+| netlify-engineer | S5, S12★, S13, S14★, S15, S17, S23, S25, S27, S28 |
 | jade-vending-marketing (Jade) | S1, S10, S18, S19, S20, S21★, S22★, S27 |
-| app-engineer | S5, S8, S11, S12, S13, S16★, S17, S20, S23, S26, S27 |
+| app-engineer | S5, S8, S11, S12, S13, S16★, S17, S20, S23, S26, S27, S28, S29 |
+| supabase-auth-engineer (Nora) | S5, S12, S14, S16, S23, S25, S26, S27, S28★, S29★ |
 
 ### Skill files
 
@@ -121,11 +134,12 @@ Each skill is a project skill at `.claude/skills/<name>/SKILL.md` and is preload
 | S21 | `brand-voice-ux-writing` | | S22 | `promotions-merchandising` |
 | S23 | `app-security` | | S24 | `agent-safety` |
 | S25 | `rate-spend-limits` | | S26 | `testing` |
-| S27 | `team-handoff` | | | |
+| S27 | `team-handoff` | | S28 | `supabase-auth` |
+| S29 | `supabase-rls-roles` | | | |
 
 ## 3. Agents inside the deployed Agent Console
 
-All 15 agents appear in the Console list. To keep the security model in
+All 16 agents appear in the Console list, but only a `super_admin` can open it (D7). To keep the security model in
 doc 06, each agent gets **at most one** Console tool. The meta-agent only
 changes agent files during development in Claude Code. The Console
 allow-list denies `.claude/**`, so no agent can edit agent files from inside
@@ -135,7 +149,7 @@ the running app.
 |---|---|---|
 | `web_search` only | deal-finder, price-data-integrator, jade-vending-marketing | They need live web information. Web pages can carry planted instructions, so these agents can never propose code |
 | `propose_change` only (allow-listed paths) | app-engineer, pwa-mobile-expert, agent-console-engineer*, ui-designer-apple-liquid-glass, ux-designer-apple-hig, netlify-engineer*, software-architect (docs), pricing-margin-analyst (data and formula docs) | They change front-end files, data files or docs. Each change needs the owner's Approve |
-| Chat only | orchestrator, meta-agent, security-expert, qa-engineer | Planning, agent design, review and test planning. They advise and don't write |
+| Chat only | orchestrator, meta-agent, security-expert, qa-engineer, supabase-auth-engineer | Planning, agent design, review, test planning and auth advice. They advise and don't write. Nora's real work (`netlify/functions/**`, `supabase/**`) is deny-listed |
 
 \* Their real work (`netlify/functions/**`, `netlify.toml`, `_headers`) is
 on the Console deny list. They make those changes in development sessions
@@ -147,8 +161,8 @@ with normal code review, never through the Console.
    confirms the design and records decisions in `docs/`.
 2. **Design:** Wren sets the flows, Sable sets the look, and Jade writes the
    words.
-3. **Build:** the app-engineer, the PWA expert and the agent-console
-   engineer write the code. The price-data integrator wires up the sources,
+3. **Build:** the app-engineer, the PWA expert, the agent-console
+   engineer and the Supabase Auth engineer write the code. The price-data integrator wires up the sources,
    the pricing analyst supplies the formulas and test cases, and the
    deal-finder is tuned by the meta-agent.
 4. **Gate:** the security-expert reviews (and can block), and the QA

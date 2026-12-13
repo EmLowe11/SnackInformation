@@ -10,7 +10,7 @@ agent file. Claude Code reads `model` and the file body; it ignores
 
 | Model | Use it for | Agents |
 |---|---|---|
-| `opus` | Hard reasoning where a mistake is costly or hard to undo | orchestrator, software-architect, security-expert, agent-console-engineer |
+| `opus` | Hard reasoning where a mistake is costly or hard to undo | orchestrator, software-architect, security-expert, agent-console-engineer, supabase-auth-engineer |
 | `sonnet` | Strong everyday engineering, design, deal finding and writing | the other 11 |
 | `haiku` | Small, well-defined jobs | **none yet** |
 
@@ -27,7 +27,7 @@ test set (`agent-evaluation` skill), and record the change here.
 
 | Agent | Name | Model (effort) | Why this model | Personality | Knowledge folder |
 |---|---|---|---|---|---|
-| `orchestrator` | Grace | `opus` (high) | Plans multi-step work, splits it across 14 experts and enforces the gates. A bad plan or a skipped gate is the costliest mistake on the team. | Calm, decisive project lead who keeps the owner informed and never lets a gate be skipped. | `knowledge/orchestrator/` |
+| `orchestrator` | Grace | `opus` (high) | Plans multi-step work, splits it across 15 experts and enforces the gates. A bad plan or a skipped gate is the costliest mistake on the team. | Calm, decisive project lead who keeps the owner informed and never lets a gate be skipped. | `knowledge/orchestrator/` |
 | `software-architect` | Iris | `opus` (high) | Owns the data model, routes and decision records. Design mistakes spread into every feature and are expensive to undo. | Pragmatic systems thinker who prefers the simplest design that will still work next year. | `knowledge/software-architect/` |
 | `security-expert` | Vera | `opus` (xhigh) | Reviews logins, tokens, the commit path and prompt-injection defenses, and can block a release. A missed hole can leak keys or let a web page change the code. | Polite but immovable reviewer who assumes every web page and input is hostile. | `knowledge/security-expert/` |
 | `agent-console-engineer` | Otto | `opus` (high) | Builds the path from a chat message to a real GitHub commit, with streaming, tool use and approval. Errors here can push bad code or leak the token. | Precise integrator who treats every model output as untrusted until the server has checked it. | `knowledge/agent-console-engineer/` |
@@ -42,8 +42,11 @@ test set (`agent-evaluation` skill), and record the change here.
 | `netlify-engineer` | Remy | `sonnet` (medium) | Build settings, function config, env vars and deploys follow Netlify's documented rules. Everyday platform engineering. | Steady operator who keeps deploys boring and rollbacks one click away. | `knowledge/netlify-engineer/` |
 | `jade-vending-marketing` | Jade | `sonnet` (medium) | Writing, brand and promotions. Strong writing at lower cost; claims are checked against her brand files and the owner approves. | Warm, local, plain-spoken marketer who writes like the owner talking and never makes a claim she can't back up. | `knowledge/jade/` |
 | `app-engineer` | Leo | `sonnet` (high) | Builds features against a fixed design, data model and skills. Strong everyday engineering, reviewed by security and QA. | Tidy, test-first builder who ships small, readable changes. | `knowledge/app-engineer/` |
+| `supabase-auth-engineer` | Nora | `opus` (high) | Owns login, sessions, RLS policies, the `super_admin` role and the token check in every function. A wrong policy or a skipped claim check fails silently: a stranger reads the owner's data or makes themselves `super_admin` and approves code. That is costly and hard to detect, the same class as security and the Console, so it gets the same model. Effort `high`, not `xhigh`: Vera reviews every auth change at `xhigh` and tests prove each policy. | Careful gatekeeper who trusts a token only after checking its signature, issuer, audience and role, every time. | `knowledge/supabase-auth-engineer/` |
 
 ## Notes
+
+- Nora (`supabase-auth-engineer`) was added on 2026-12-13 for owner decision D7 (Supabase Auth). She has no Console tools: her work is on deny-listed paths (`netlify/functions/**`, `supabase/**`).
 
 - Jade's personality is the one from her original brand files, unchanged.
 - Sable and Wren kept the names they already had.

@@ -1,6 +1,7 @@
 # 06 — Agent Console: design and security
 
-The Agent Console is a page inside the deployed app that:
+The Agent Console is a page inside the deployed app that only a
+**`super_admin`** can open (Supabase Auth, D7, [adr/0003](adr/0003-supabase-auth.md)). It:
 
 1. lists every agent defined in `.claude/agents/` with its **name, model and personality**;
 2. lets the owner **chat** with any agent (Claude API called only from a Netlify Function; key in an environment variable);
@@ -14,7 +15,7 @@ this page is the most security-sensitive part of the project.
 Claude Code subagent files are Markdown with YAML frontmatter; the body is
 the agent's system prompt. Only `name` and `description` are required.
 Relevant fields: `name`, `description`, `model` (`sonnet`, `opus`, `haiku`,
-`fable`, a full model ID such as `claude-opus-5-5`, or `inherit`), `tools`,
+`fable`, a full model ID, or `inherit`), `tools`,
 `effort`, `color`. **Claude Code ignores frontmatter fields it does not
 recognize**, so we can add our own console fields without breaking Claude Code:
 
@@ -35,10 +36,11 @@ You are Deal Scout for Royal Replenish ...
   `netlify/functions/_generated/agents.json`. Agents change only through
   commits, and every commit redeploys, so build-time generation is always in
   sync and needs no GitHub call at runtime.
-- **Model mapping** (console only; Claude Code keeps its own behavior):
-  `opus` → `claude-opus-5-5`, `sonnet` → `claude-sonnet-5-5`, `haiku` →
-  `claude-haiku-5-5`, `fable` → `claude-fable-5-2`, `inherit`/missing → app
-  default `claude-opus-5-5`; a full ID passes only if it is on an allow-list.
+- **Model mapping** (console only; Claude Code keeps its own behavior): each
+  alias (`opus`, `sonnet`, `haiku`, `fable`) maps to one model ID in a single
+  table in server code (`_lib/claude.ts`), not in docs or agent files.
+  `inherit` or missing → the app default alias `opus`. A full ID in
+  frontmatter passes only if it is on that allow-list.
 - **Personality**: the `personality` field if present, otherwise the
   `description`.
 - Claude Code `tools` (Read, Bash, …) do not exist in the web console. The
@@ -46,7 +48,7 @@ You are Deal Scout for Royal Replenish ...
   `web_search` (server tool) and `propose_change` (client tool, below).
   **No agent gets both** (see prompt injection, §6).
 - `GET /api/agents` returns public fields only (name, description, model,
-  personality, tools). The system prompt stays server-side.
+  personality, tools), to a `super_admin` only. The system prompt stays server-side.
 
 ## 2. Chat
 
@@ -100,9 +102,11 @@ created time, status `pending`, expiry 24 h), returns a `tool_result` like
 
 ### Approve flow (`POST /api/proposals/:id/approve`)
 
-1. Authenticated owner session **plus step-up**: re-enter password (or a
-   fresh login within 5 minutes). CSRF: `SameSite=Strict` cookie **and**
-   check the `Origin` header equals the site URL.
+1. The Supabase guard passes with role **`super_admin`** (ADR 0003 §5), **plus
+   step-up**: the JWT has `aal = aal2` and a `totp` entry in `amr` no older
+   than 5 minutes, and a live `getUser()` call succeeds (a signed-out session
+   fails at once). CSRF: the `Origin` header must equal the site URL, cookies
+   are `SameSite`, and the request carries the proposal's one-time nonce.
 2. Load proposal with strong consistency; must be `pending` and unexpired.
    Mark `approving` with a conditional write (`onlyIfMatch`) so a double
    click cannot commit twice.
@@ -136,12 +140,18 @@ Default policy (store in code, not in an editable file the agents can change):
 | product seed data, e.g. `data/*.json` | `package.json`, lockfiles (supply-chain risk) |
 | | `.github/**` (workflows), `.claude/**` (agents editing agents), `scripts/**` (build-time code) |
 | | `.env*`, any file matching `*secret*`, `*.pem`, `*.key` |
+| | `supabase/**` (migrations, RLS policies: the data security boundary) |
+| | `knowledge/**` and `CLAUDE.md` (agents read these first and prefer them over memory, so an edit there is a prompt edit) |
+| | `docs/08-owner-decisions.md` (only the owner's answers, recorded in reviewed sessions) |
+| | `_headers`, `_redirects`, `netlify.toml` **at any depth** (`**/_headers` etc.), because the publish folder may be `public/` or `dist/` |
+| | `netlify/edge-functions/**`, `.netlify/**`, `**/sw.js` (the service worker sees every request) |
 
 Validation rules: normalize the path (POSIX, no leading `/`, no `\`, no `..`
 segment, no `//`, no NUL, NFC Unicode); match against the allow-list **after**
 normalization; deny wins over allow; reject symlink/submodule modes; ≤ 10
 files and ≤ 200 KB per file; UTF-8 text only; reject content containing
-secret-looking strings (`sk-ant-`, `github_pat_`, `ghp_`, `-----BEGIN`).
+secret-looking strings (`sk-ant-`, `github_pat_`, `ghp_`, `-----BEGIN`,
+`sb_secret_`, `service_role`, and any long `eyJ...` JWT).
 A human reads every diff anyway; these checks stop the dangerous classes
 before the human ever sees them.
 
@@ -165,9 +175,16 @@ Fine-grained personal access token (GitHub settings → Developer settings):
 
 | Threat | Control |
 |---|---|
-| Stranger uses the console or burns API credit | Login required on every `/api/*` function (checked server-side, never just hidden in UI); invite-only accounts; rate limits; spend caps |
-| Stolen session cookie | `HttpOnly; Secure; SameSite=Strict`; short TTL (12 h); step-up for Approve; logout invalidates the server-side session |
-| CSRF on Approve | `SameSite=Strict` + `Origin` check + per-proposal nonce |
+| Stranger signs up (registration is open) and uses the console or burns API credit | Every function verifies the Supabase JWT and reads the role from `profiles`; a `user` gets 403 on agents, chat, Approve, paid searches and business data; rate limits; spend caps |
+| User makes themselves `super_admin` | Role never read from metadata or the JWT; RLS select-own-row; no insert, delete or role update for clients (column privilege **and** guard trigger); only the owner sets it in the SQL editor (tested in PGlite) |
+| Forged or replayed token | `jose` verify: ES256 only (no `none`, no HS256 swap), issuer, audience, `exp`, `sub`; 1-hour expiry |
+| Stolen tokens from the page (XSS, a bad approved front-end change) | Tokens only in HttpOnly cookies set by functions (ADR 0003 option B); browser JS never sees them; strict CSP; text-only rendering |
+| Stolen session cookie from the device | `__Host-` access cookie, refresh cookie scoped to `/api/auth`, refresh-token reuse detection, MFA step-up and live `getUser()` for Approve, "Sign out everywhere" |
+| CSRF on Approve and other writes | `Origin` check on every state-changing request + `SameSite` cookies + per-proposal nonce |
+| Supabase secret key leaks | There is none: only the URL and publishable key exist; the guard refuses to start if a secret-key variable is set; secret-pattern checks in proposals and CI grep |
+| OAuth or email-link redirect abuse | Exact redirect URLs in the production allow list (no wildcards), Google sees only the Supabase callback, our `next` is one of a fixed list of relative paths |
+| Account enumeration | Sign-up and forgot-password always give the same answer; login errors don't say which part was wrong |
+| Code under review reaches production | Deploy previews use a separate Supabase project, no GitHub token, no Anthropic key, `AGENTS_ENABLED=false` |
 | **Prompt injection from web pages** (a search result tells the agent to add a backdoor) | Agents with `web_search` never get `propose_change`; proposals can only touch allow-listed paths; owner reviews full diff; functions directory is denied |
 | Agent writes malicious front-end JS (e.g. exfiltrates cookies) | Session cookie is HttpOnly; strict CSP with `connect-src 'self'`; diff review; Deploy Preview variant |
 | Secrets leaking to the browser | Keys only in Functions-scoped env vars; no secret uses a public build prefix; functions never echo env vars or upstream error bodies containing headers; secret-pattern check on proposals |
@@ -181,9 +198,10 @@ Fine-grained personal access token (GitHub settings → Developer settings):
 **Rate limits**
 - Netlify code-based rate limiting in each function's `config.rateLimit`
   (`windowSize` seconds, `windowLimit` requests, `aggregateBy: ["ip", "domain"]`),
-  e.g. login 5/60 s, chat 20/60 s, deal search 5/60 s, approve 5/60 s.
-- Per-user daily quotas kept in Blobs (`usage/day/...`): messages, deal
-  searches, proposals.
+  e.g. login 5/60 s, sign-up 5/60 s, forgot password 3/60 s, Google start
+  10/60 s, chat 20/60 s, deal search 5/60 s, approve 5/60 s.
+- Per-user daily quotas kept in Blobs (`usage/user/{userId}/{day}`, `userId`
+  = verified JWT `sub`): messages, deal searches, proposals.
 
 **Spend limits (three layers)**
 1. **Claude Console**: create a dedicated workspace for this app, issue the
@@ -199,16 +217,24 @@ Fine-grained personal access token (GitHub settings → Developer settings):
 3. **Per-request caps**: `max_tokens`, `max_uses`, explicit `effort`,
    conversation turn cap, and a kill switch env var `AGENTS_ENABLED=false`.
 
-## 8. Login options
+## 8. Login: Supabase Auth (decided 2026-12-13, D7)
 
-| Option | Pros | Cons |
-|---|---|---|
-| **Netlify Identity** with `@netlify/identity` (still supported after Netlify's Feb 2026 reversal of its deprecation); invite-only; owner has role `admin`; functions verify the user server-side | Password reset, hosted user store, works in functions | One more Netlify feature to learn; confirm current plan limits |
-| **Own single-owner login**: password hash (scrypt/argon2) in env var, signed session id in an HttpOnly cookie, sessions in Blobs | No third party; simplest for one user | You own reset/lockout logic |
-| Netlify site protection (password / team login) as an *extra outer wall* | Blocks the whole site before it loads; for team login, Netlify verifies the user and provides `context.user` to functions | Plan-dependent; can complicate PWA install / push flows — test on a phone |
+Full design: [adr/0003-supabase-auth.md](adr/0003-supabase-auth.md). In short:
 
-Recommendation: Netlify Identity invite-only (or the single-owner login),
-every function checks the session, and Approve always requires step-up.
+- Email and password (sign up, log in, log out, forgot password) and
+  Continue with Google, through `/api/auth/*` functions with the PKCE flow.
+- Only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. **No secret key.**
+- Tokens live in HttpOnly cookies set by functions; the browser never holds
+  them (working default, owner to confirm, Q20).
+- Every function: verify the JWT (JWKS, ES256, issuer, audience, expiry), read
+  `profiles.role` with the user's own token under RLS, then 401 / 403.
+- `super_admin` (granted only by the owner in SQL) is the only role that
+  reaches the Agents page, chat, Approve and paid searches. Approve also
+  needs MFA within 5 minutes.
+
+Rejected: the single-owner password (D4, superseded), Netlify Identity,
+browser-held Supabase sessions (ADR 0003 §3), and Netlify site protection as
+the only wall.
 
 ## Sources
 
@@ -222,5 +248,6 @@ every function checks the session, and Approve always requires step-up.
 - GitHub fine-grained personal access tokens: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
 - Netlify Functions API (`rateLimit`, `context.user`): https://docs.netlify.com/build/functions/api/
 - Netlify environment variables in functions: https://docs.netlify.com/build/functions/environment-variables/
-- Netlify Identity status (Feb 2026): https://answers.netlify.com/t/netlify-identity-is-staying-feb-2026-reversal-what-changed-whos-affected-and-how-to-proceed/162733
+- Netlify Identity status (Feb 2026, option rejected): https://answers.netlify.com/t/netlify-identity-is-staying-feb-2026-reversal-what-changed-whos-affected-and-how-to-proceed/162733
+- Supabase Auth, sessions, JWTs, signing keys, API keys, RLS, column privileges, MFA and Google sign-in: notes with each official link in `knowledge/supabase-auth-engineer/docs/`
 - Netlify Blobs (conditional writes, consistency): https://docs.netlify.com/build/data-and-storage/netlify-blobs/

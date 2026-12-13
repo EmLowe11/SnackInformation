@@ -18,3 +18,17 @@ Source: https://docs.netlify.com/manage/routing/headers/ (fetched 2026-12)
 `Permissions-Policy` (camera on for barcode scan only if the owner wants it),
 `X-Frame-Options: DENY`. `sw.js` gets `Cache-Control: no-cache` so updates
 reach phones.
+
+## Supabase Auth and our headers (2026-12-13, ADR 0003)
+
+- **CSP needs no Supabase entry.** The browser only calls `/api`. Supabase and
+  Google are reached by top-level navigations (redirects), which `connect-src`
+  doesn't govern. "Continue with Google" is a link to `/api/auth/google`, not
+  a form, so `form-action 'self'` still holds.
+- `img-src` is narrowed to `'self' data: https://images.openfoodfacts.org` (A17).
+  We don't show Google profile photos.
+- Header rules don't reach function responses, so every `/api/auth/*`
+  function sets `Cache-Control: no-store` and its own cookies (`Set-Cookie`
+  is ignored in header rules anyway).
+- If the owner picks browser-held sessions instead (ADR 0003 option A), add
+  `connect-src 'self' https://<project-ref>.supabase.co` and get Vera's sign-off.

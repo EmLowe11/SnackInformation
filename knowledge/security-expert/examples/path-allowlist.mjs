@@ -1,7 +1,16 @@
 // Check every path in an Agent Console proposal before it is stored or committed.
-// Deny list from CLAUDE.md; anything not on the allow-list is refused too.
-const DENY = [/^\.claude\//, /^netlify\/functions\//, /^netlify\.toml$/, /^_headers$/, /^public\/_headers$/, /^package(-lock)?\.json$/, /^\.github\//, /^scripts\//, /(^|\/)\.env/];
-const ALLOW = [/^src\//, /^public\//, /^docs\//, /^knowledge\//];
+// Deny list from CLAUDE.md and docs/06 §4 (A17, 2026-12-13); anything not on the
+// allow-list is refused too. Deny wins.
+const DENY = [
+  /^\.claude\//, /^knowledge\//, /^CLAUDE\.md$/,                        // agent prompts and the notes agents prefer over memory
+  /^netlify\/(functions|edge-functions)\//, /^\.netlify\//, /^supabase\//, // server code, RLS and migrations
+  /(^|\/)netlify\.toml$/, /(^|\/)_headers$/, /(^|\/)_redirects$/,          // config at any depth (publish dir may be public/ or dist/)
+  /(^|\/)sw\.js$/,                                                        // the service worker sees every request
+  /(^|\/)package(-lock)?\.json$/, /(^|\/)(yarn\.lock|pnpm-lock\.yaml)$/,   // supply chain
+  /^\.github\//, /^scripts\//, /(^|\/)\.env/, /secret/i, /\.(pem|key)$/,
+  /^docs\/08-owner-decisions\.md$/,                                       // only the owner's own answers, in reviewed sessions
+];
+const ALLOW = [/^src\//, /^public\//, /^docs\//, /^data\/[^/]+\.json$/];
 
 export function checkPath(raw) {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > 200) return 'bad path';
@@ -30,7 +39,20 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     'src\\x.js': 'bad characters',
     'public/.env': 'denied path',
     'package.json': 'denied path',
-    'README.md': 'not on allow-list'
+    'README.md': 'not on allow-list',
+    'data/stores.json': null,
+    'data/nested/x.json': 'not on allow-list',
+    'knowledge/deal-finder/docs/retailer-terms-and-suppliers.md': 'denied path',
+    'CLAUDE.md': 'denied path',
+    'supabase/migrations/0001_profiles.sql': 'denied path',
+    'dist/_headers': 'denied path',
+    'public/_redirects': 'denied path',
+    'public/netlify.toml': 'denied path',
+    'public/sw.js': 'denied path',
+    'netlify/edge-functions/auth.ts': 'denied path',
+    'src/config/supabase-secret.json': 'denied path',
+    'docs/08-owner-decisions.md': 'denied path',
+    'docs/adr/0003-supabase-auth.md': null
   };
   for (const [p, want] of Object.entries(cases)) assert.equal(checkPath(p), want, p);
   console.log('PASS path-allowlist', Object.keys(cases).length, 'cases');

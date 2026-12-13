@@ -26,6 +26,7 @@ it over memory.
 | netlify-engineer | `netlify-engineer/` | Netlify Functions, background and scheduled functions, env vars, headers |
 | jade-vending-marketing (Jade) | `jade/` | FTC CAN-SPAM guide, plus the owner's brand files and market research |
 | app-engineer | `app-engineer/` | MDN textContent and Intl.NumberFormat, Netlify Functions API |
+| supabase-auth-engineer (Nora) | `supabase-auth-engineer/` | Supabase Auth (passwords, Google, redirect URLs, sessions, JWTs, signing keys, API keys, MFA), supabase-js reference, Supabase RLS and column privileges, Google OAuth web server and branding pages |
 
 Rules: no secrets, passwords or personal data in these folders. When a source
 changes, the meta-agent updates the note and its fetch date.

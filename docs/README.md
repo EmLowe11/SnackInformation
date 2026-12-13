@@ -24,8 +24,10 @@ Research date: 2026-12-13.
 | [05-architecture.md](05-architecture.md) | Static site + Functions + Blobs architecture, data model, env vars, headers |
 | [06-agent-console-and-security.md](06-agent-console-and-security.md) | Agent registry from `.claude/agents`, chat, propose/approve/commit flow, login, token, path allow-list, rate and spend limits |
 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test layers and cases; WCAG 2.2 AA checklist and tooling |
-| [08-owner-decisions.md](08-owner-decisions.md) | Owner's answers to the open questions (all still OPEN), with working defaults |
-| [expert-roster.md](expert-roster.md) | The 15 agents that design, build, test, ship and run the app, their skills (S1–S26) and Console tools |
+| [08-owner-decisions.md](08-owner-decisions.md) | Owner's answers (D1–D13), approved work (A14–A18) and the questions still open |
+| [09-copy-strings.md](09-copy-strings.md) | Jade's approved app wording and the login screen wording, in one strings list |
+| [adr/](adr/README.md) | Architecture decision records: 0001 Blobs keys, 0002 deal-search fan-out, 0003 Supabase Auth |
+| [expert-roster.md](expert-roster.md) | The 16 agents that design, build, test, ship and run the app, their skills (S1–S29) and Console tools |
 | [agent-brains.md](agent-brains.md) | Each agent's name, model (opus or sonnet) and why, personality, and knowledge folder |
 
 ## Decisions in brief
@@ -46,9 +48,9 @@ Research date: 2026-12-13.
    as web search (citations conflict). The server, not the model, sets
    `checked_at`, checks every URL against the search results, and does the math.
 5. **Money math in integer cents**, landed cost includes shipping/pickup
-   allocation and optional membership amortization; profit uses the Florida
+   shared by units (D8); the membership fee is shown separately (D9); profit uses the Florida
    vending divisor for the machine's county.
-6. **Agent Console security**: login on every function; Approve needs step-up
+6. **Agent Console security**: Supabase Auth login checked on every function (token and role), only `super_admin` reaches the Agents page, chat and Approve (ADR 0003); Approve needs step-up
    auth; atomic commit via the Git Data API with a fine-grained token limited
    to this repo and Contents read/write; agents may only touch allow-listed
    paths (never `netlify/functions`, config, CI, dependencies or agent files);
@@ -62,6 +64,6 @@ Answers and working defaults are tracked in [08-owner-decisions.md](08-owner-dec
 - Which stores they actually use and their memberships (Sam's Club Plus? Costco?).
 - Machine locations by county (Seminole vs Orange) for the tax divisor; card
   reader fee; any location commissions.
-- Whether to use Netlify Identity or a single-owner password login.
+- ~~Whether to use Netlify Identity or a single-owner password login.~~ Decided: Supabase Auth (D7).
 - Monthly budget for Claude API usage.
 - Brand colors and icons (see the Royal Replenish brand files).
