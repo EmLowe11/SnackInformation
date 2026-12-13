@@ -1,0 +1,46 @@
+# Snack Deal Finder: Netlify config. No secrets here: functions can't read
+# variables set in this file, and the file is public in the repo.
+# Env var NAMES and scopes: knowledge/netlify-engineer/docs/environment-variables.md
+# Rollback: Netlify UI > Deploys > pick the previous good deploy > Publish deploy.
+# This file, _headers and _redirects are on the Console deny list.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+  # S32: previews of branches that change build or function code are skipped
+  # until a reviewer approves (exit 0 = skip the build, exit 1 = build).
+  ignore = "bash scripts/preview-gate.sh"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+# The service worker and manifest must not be cached long, or phones keep the old app.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Content-Type = "application/manifest+json"
+
+# These rules cover static files only. Functions set nosniff, no-store and COOP
+# in code (_lib/http.ts). connect-src 'self': the browser only calls /api
+# (ADR 0003). HSTS matters most on a custom domain; add "; preload" only with
+# the owner's OK. img-src is narrow (A17).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; connect-src 'self'; img-src 'self' data: https://images.openfoodfacts.org; script-src 'self'; style-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=(), payment=()"

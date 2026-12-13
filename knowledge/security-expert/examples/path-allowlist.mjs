@@ -238,7 +238,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ['src/a.js', "navigator['\\x73erviceWorker']", 'service worker code (hidden)'],
     ['src/a.js', 'navigator["service" + \n "Worker"]', 'service worker code (hidden)'],
     ['src/a.js', 'const k = "sk-ant-api03-abc"', 'secret-looking content'],
-    ['src/a.js', 'const t = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"', 'secret-looking content'],
+    // N30: the fake token is built at runtime, so no source scan ever sees a real-looking literal.
+    ['src/a.js', `const t = "${['ghp', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('_')}"`, 'secret-looking content'],
     ['src/a.js', 'github_pat_11ABC', 'secret-looking content'],
     ['docs/k.md', '-----BEGIN PRIVATE KEY-----', 'secret-looking content'],
     ['src/a.js', 'const s = "sb_secret_abc123"', 'secret-looking content'],
