@@ -166,6 +166,42 @@ test.describe('public browsing ON', () => {
     expect(hit).toEqual([]);
   });
 
+  test('owner data saved on the phone is gone once the session expires and the phone goes offline', async ({ ownerPage: page }) => {
+    const ctx = page.context();
+    await page.goto('/#deals');
+    await page.locator('article.deal-card').first().waitFor();
+    await expect(page.locator('[data-field="profit"]').first()).toBeVisible();
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload(); // controlled by the service worker, which saves /api/deals
+    await page.locator('[data-field="profit"]').first().waitFor();
+    const saved = () => page.evaluate(async () => {
+      const keys = await caches.keys();
+      let n = 0;
+      for (const k of keys) n += (await (await caches.open(k)).keys()).filter((r) => /\/api\/(deals|favorites|history)/.test(r.url)).length;
+      return n;
+    });
+    expect(await saved(), 'the owner list was saved for offline use').toBeGreaterThan(0);
+
+    await ctx.clearCookies(); // the session has expired
+    await page.reload();
+    await expect(page.locator('[data-field="public-banner"]')).toBeVisible();
+    await page.locator('article.deal-card').first().waitFor();
+    await expect(page.locator('[data-field="profit"], #machine')).toHaveCount(0);
+    await expect.poll(saved, { message: 'public mode cleared the saved owner data' }).toBe(0);
+
+    await ctx.setOffline(true);
+    try {
+      await page.reload();
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(500);
+      await expect(page.locator('[data-field="profit"], [data-field="margin"], #machine')).toHaveCount(0);
+      await expect(page.getByText(/profit|margin/i)).toHaveCount(0);
+      expect(await saved()).toBe(0);
+    } finally {
+      await ctx.setOffline(false);
+    }
+  });
+
   test('the owner still gets the full app', async ({ ownerPage: page }) => {
     await page.goto('/');
     await expect(page.getByRole('link', { name: /agents/i }).first()).toBeVisible();

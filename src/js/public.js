@@ -103,6 +103,7 @@ function route() {
 export function publicBoot({ signedIn = false } = {}) {
   // Clear any owner data this phone saved for offline use (Vera must-fix 1).
   navigator.serviceWorker?.controller?.postMessage({ type: 'clear-data' });
+  if (typeof caches !== 'undefined') caches.delete('data-v1').catch(() => {}); // also when no worker controls the page yet
   document.getElementById('app')?.classList.add('app--no-tabs');
   const tabs = document.getElementById('tabs');
   if (tabs) { clear(tabs); tabs.hidden = true; }
