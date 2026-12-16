@@ -6,6 +6,7 @@ import { el, clear, announce, safeHref, svgIcon } from './ui.js';
 import { money, unit, pct, when, parseCents } from './format.js';
 import { renderHeader, renderFooter } from './shell.js';
 import { initPwa } from './pwa.js';
+import { publicBrowse, publicBoot } from './public.js';
 
 const ICON = {
   deals: 'M21.4 11.6l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8zM6.5 8A1.5 1.5 0 1 1 8 6.5 1.5 1.5 0 0 1 6.5 8z',
@@ -25,13 +26,15 @@ async function boot() {
   await loadStrings();
   renderFooter();
   initPwa();
-  const me = await api('/api/me');
+  // redirect:false so a visitor can fall back to public browsing (PUBLIC_BROWSE) instead of the log-in page.
+  const me = await api('/api/me', {}, { redirect: false });
   if (!me.ok) {
     if (me.status === 0 || me.offline) return offlineBoot();
-    return; // api() already sent the browser to log in
+    if (me.status === 401 && (await publicBrowse())) return publicBoot();
+    return goLogin();
   }
   state.me = me.data;
-  if (state.me.role !== 'super_admin') return noAccess();
+  if (state.me.role !== 'super_admin') return (await publicBrowse()) ? publicBoot({ signedIn: true }) : noAccess();
   if (state.me.aal !== 'aal2') return goLogin('#mfa');
   renderHeader({ showAgents: true, showBell: true });
   renderTabs();
@@ -175,8 +178,9 @@ function shippingText(d) {
   return t('deal.shipping_amount', { amount: money(d.shippingCents) });
 }
 
-export function dealCard(d, { best = false } = {}) {
+export function dealCard(d, { best = false, readOnly = false } = {}) {
   const isLead = d.status !== 'confirmed';
+  if (readOnly) d = { ...d, membership: d.membershipRequired ? { required: true, name: d.membershipName || null, held: false, annualFeeCents: null } : null, profitHc: null, warnings: [] };
   const name = d.product?.name ?? d.productName ?? '';
   const card = el('article', { class: `deal-card${isLead ? ' deal-card--lead' : ''}${d.sample ? ' deal-card--sample' : ''}`, 'data-deal': d.id ?? '', 'data-ship-known': d.costIncludesShipping ? '1' : '0' });
   if (best) card.classList.add('deal-card--best');
@@ -206,7 +210,9 @@ export function dealCard(d, { best = false } = {}) {
 
   const metrics = el('div', { class: 'row' });
   metrics.append(metric(t('deal.cost_per_unit'), d.costPerUnitHc === null ? '—' : unit(d.costPerUnitHc), 'metric--cpu'));
-  if (d.profitHc !== null && d.profitHc !== undefined) {
+  if (readOnly) {
+    // Public browsing: cost per unit only. Machine prices and profit are the owner's.
+  } else if (d.profitHc !== null && d.profitHc !== undefined) {
     metrics.append(metric(`${t('deal.profit')} (${money(d.vendCents)})`, unit(d.profitHc), 'metric--profit'));
     metrics.append(metric(t('deal.margin'), `${pct(d.marginBps)}%`, `metric--secondary margin--${d.profit?.band === 'ok' ? 'good' : d.profit?.band === 'below_target' ? 'ok' : 'low'}`));
   } else {
@@ -227,7 +233,9 @@ export function dealCard(d, { best = false } = {}) {
   if (isLead && d.id) actions.append(el('button', { class: 'button button--primary button--block', type: 'button', onclick: () => confirmLead(d), text: t('action.confirm_lead') }));
   const href = safeHref(d.url);
   if (href) actions.append(el('a', { class: 'button button--buy', href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${t('action.open_store')}: ${d.store} (${t('resources.opens_new_tab')})`, text: t('action.open_store') }));
-  if (d.productId) {
+  if (readOnly && d.productId) {
+    actions.append(el('a', { class: 'button button--plain', href: `#product/${encodeURIComponent(d.productId)}`, text: t('public.product_link') }));
+  } else if (d.productId) {
     actions.append(el('div', { class: 'row' },
       el('button', { class: 'button button--plain', type: 'button', onclick: () => favorite(d.productId), text: t('favorites.add_button') }),
       el('a', { class: 'button button--plain', href: `#history/${encodeURIComponent(d.productId)}`, text: t('deals.history_link') })));

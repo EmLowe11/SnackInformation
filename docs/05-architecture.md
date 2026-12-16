@@ -161,6 +161,7 @@ Trade-off accepted: one more folder level in every front-end path.
 | `VAPID_PRIVATE_KEY` (+ public key) | Web Push |
 | `DAILY_BUDGET_USD`, `MONTHLY_BUDGET_USD` | App-level spend caps (env vars only, never data files, D5) |
 | `AGENTS_ENABLED` | Kill switch for all agent calls |
+| `PUBLIC_BROWSE` | Exactly `true` turns on temporary read-only public browsing (`/api/public/*`, `public-browse.mts`, `_lib/browse.ts`): Deals and product details with an allow-listed set of fields. Missing or anything else: owner-only, and `/api/public/*` answers 404. Owner request 2026-12-16 (docs/08) |
 | `OFF_CONTACT` | Contact for the Open Food Facts User-Agent (`RoyalReplenishDeals/1.0 (<contact>)`, built in code) |
 | `DEV_UPSTREAM_SUPABASE_URL`, `DEV_UPSTREAM_ANTHROPIC_URL`, `DEV_UPSTREAM_GITHUB_URL`, `DEV_UPSTREAM_OFF_URL` | **Local dev only, never set in Netlify.** Mock base URLs, read only in the dev context and only if the host is loopback, else 503 (ADR 0004 §2, `_lib/upstream.ts`) |
 

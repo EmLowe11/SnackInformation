@@ -61,6 +61,8 @@ export function devEnv(ports, vapid) {
     OFF_CONTACT: 'dev@example.test',
     AGENTS_ENABLED: 'true',
     APP_ORIGIN: `http://localhost:${ports.app}`,
+    // Public browsing is off unless you start dev with PUBLIC_BROWSE=true (only that exact value).
+    PUBLIC_BROWSE: process.env.PUBLIC_BROWSE === 'true' ? 'true' : 'false',
   };
 }
 

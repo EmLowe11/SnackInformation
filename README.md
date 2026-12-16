@@ -76,12 +76,29 @@ E2E_PORT_BASE=9500 E2E_SUPABASE_MOCK_URL=http://localhost:9501 E2E_ANTHROPIC_MOC
    | `OFF_CONTACT` | contact for the Open Food Facts User-Agent | production |
    | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push keys (push is not wired yet; see open items) | production |
    | `CLAUDE_MODEL` | optional model override | production |
+   | `PUBLIC_BROWSE` | `true` (exactly) opens temporary public browsing; leave it unset or anything else for owner-only | production, optional |
 
    The full list with notes is in `.env.example` (names only).
 5. **Deploy**: push to `main` (or click Deploy). Every Approve in the Agents page commits to
    `main`, and Netlify builds and deploys it. To roll back, open Deploys and publish an earlier
    deploy. Deploy previews that touch server code, config or `package.json` are skipped unless
    `PREVIEW_GATE_APPROVED=true` (see `scripts/preview-gate.sh`).
+
+## Temporary public browsing (`PUBLIC_BROWSE`)
+
+Set `PUBLIC_BROWSE` to exactly `true` in Netlify (Functions scope), then redeploy. Visitors who
+aren't signed in, and signed-in accounts without the owner role, can then **look at** the Deals
+list, product details, How it works and Resources. Nothing can be changed.
+
+- They see confirmed prices only: store, price, regular price, percent off, shipping, units, cost
+  per unit, membership needed, when it was checked, and the store link. They never see machine
+  prices, profit or margin, Settings, Favorites, price history, alerts, Trip, possible deals
+  (agent leads) or the Agents page.
+- It uses its own read-only route, `/api/public/*` (GET only, 60 requests a minute per visitor).
+  That route reads only products and prices, and never calls Claude, GitHub or Supabase.
+- To turn it off, delete the variable (or set it to anything else) and redeploy. The app is then
+  owner-only, exactly as before, and `/api/public/*` answers 404.
+- Locally: `PUBLIC_BROWSE=true npm run dev`.
 
 ## Open items (working defaults until the owner decides)
 

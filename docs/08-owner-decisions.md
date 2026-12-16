@@ -28,6 +28,10 @@ page and removed if this page answers it.
 | D12 | Home-screen wording | DECIDED (2026-12-13) | Headline "Know your cost before you buy". Description "Real cost per unit and profit per item, with price history and a link to buy." | jade-vending-marketing |
 | D13 | Profit in alerts | DECIDED (2026-12-13) | Price-drop alerts may show profit per item (Jade's profit variant), using the machine's county and card fee. | jade-vending-marketing, pwa-mobile-expert |
 
+### Work the owner approved on 2026-12-16
+
+- **Temporary public browsing**, behind the env var `PUBLIC_BROWSE` (exactly `"true"` = on). Visitors who aren't signed in, and signed-in users without a role, may view the Deals list, product details, How it works and Resources, read-only. Never Settings, machine prices, Favorites, price history, alerts, Trip or the Agents page, and no Claude API or GitHub call. Off (missing or any other value): owner-only, as before. Agent leads stay hidden from the public (they are not prices until confirmed). Built by the orchestrator; reviewed by security-expert and qa-engineer.
+
 ### Work the owner approved on 2026-12-13
 
 | # | Work | Owner |

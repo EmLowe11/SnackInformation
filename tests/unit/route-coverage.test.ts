@@ -20,8 +20,8 @@ const FUNCTIONS_DIR = process.env.FUNCTIONS_DIR_OVERRIDE ?? join(ROOT, 'netlify'
 
 // ---- rules -------------------------------------------------------------------------------------
 
-/** Functions that may use publicRoute(): the login-flow entry points under /api/auth/*. */
-const PUBLIC_FILES = /^auth-[a-z0-9-]+\.mts$/;
+/** Functions that may use publicRoute(): the login-flow entry points under /api/auth/*, and the read-only public browse route (PUBLIC_BROWSE). */
+const PUBLIC_FILES = /^(auth-[a-z0-9-]+|public-browse)\.mts$/;
 /** Functions open to any signed-in user (not only super_admin): /api/me and the MFA routes (skill supabase-auth). */
 const ANY_SIGNED_IN_FILES = /^(me|auth-[a-z0-9-]+)\.mts$/;
 /** Functions that take `Authorization: Bearer` from our own sync function (ADR 0002). */

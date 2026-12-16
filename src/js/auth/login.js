@@ -192,7 +192,10 @@ async function mfaView() {
 }
 
 async function noAccessView() {
+  let browse = false;
+  try { browse = (await (await fetch('/api/public/status', { credentials: 'omit' })).json()).enabled === true; } catch { /* off */ }
   card(t('auth.no_access.title'), el('p', { text: t('auth.no_access.body') }),
+    browse ? el('a', { class: 'button button--primary button--block', href: '/#deals', text: t('deals.title') }) : null,
     el('button', { class: 'button button--secondary', type: 'button', text: t('auth.logout.button'), onclick: async () => { await post('/api/auth/logout'); location.hash = '#login'; route(); } }));
 }
 
