@@ -5,7 +5,6 @@
   "brand.tagline": "Where Convenience Reigns Supreme",
   "home.headline": "Know your cost before you buy",
   "home.description": "Real cost per unit and profit per item, with price history and a link to buy.",
-
   "nav.deals": "Deals",
   "nav.favorites": "Favorites",
   "nav.trip": "Trip",
@@ -19,11 +18,9 @@
   "footer.copy": "© {year} Royal Replenish, LLC",
   "footer.note": "Check the shelf tag before you buy. Prices change.",
   "footer.privacy": "Business use only. No personal data is collected.",
-
   "loading": "Loading",
   "loading.deals": "Loading deals",
   "loading.saving": "Saving",
-
   "search.label": "Search products",
   "search.placeholder": "Product or brand",
   "search.clear": "Clear search",
@@ -31,7 +28,6 @@
   "search.none": "No products match \"{q}\".",
   "search.add_product": "Add this product",
   "search.pick_prompt": "Pick a product to see its deals.",
-
   "deals.title": "Deals",
   "deals.sort_note": "Lowest cost per unit first. Unknown shipping is listed last.",
   "deals.empty": "No deals yet. Tap Find deals, or add a price you saw.",
@@ -86,7 +82,6 @@
   "deal.summary": "{product} at {store}. Cost per unit {unitCost}. Profit per item {profit}.",
   "deal.summary_loss": "{product} at {store}. Cost per unit {unitCost}. Loss per item {loss}.",
   "deal.loss_label": "Loss per item",
-
   "lead.badge": "Possible deal: check the price",
   "lead.explain": "An agent found this. It isn't a price until you confirm it.",
   "lead.confirm_title": "Confirm this price?",
@@ -95,7 +90,6 @@
   "lead.reject": "Not right",
   "lead.reject_title": "Remove this lead?",
   "lead.rejected": "Removed from your list.",
-
   "action.add_price": "Add price",
   "action.confirm_lead": "Confirm price",
   "action.open_store": "Open store page",
@@ -115,7 +109,6 @@
   "action.show_password": "Show password",
   "action.hide_password": "Hide password",
   "action.open_in_new_tab": "Opens in a new tab",
-
   "price.add_title": "Add a price",
   "price.field.product": "Product",
   "price.field.store": "Store",
@@ -137,7 +130,6 @@
   "price.error.pack": "Enter how many units are in the pack.",
   "price.error.url": "Enter a full link starting with https://.",
   "price.preview": "That's {unitCost} each.",
-
   "find.title": "Find deals",
   "find.cost_note": "A search uses paid AI. It costs up to about {cost}. Today so far: {spent}.",
   "find.confirm_title": "Run a search?",
@@ -157,7 +149,6 @@
   "search.month_used": "Used this month: {spent} of {limit}",
   "search.needs_connection": "Needs a connection to search.",
   "find.disabled": "Searching is turned off right now.",
-
   "history.title": "Price history",
   "history.empty": "No history yet. Add a price to start one.",
   "history.chart_label": "Cost per unit over time for {product}",
@@ -166,7 +157,6 @@
   "history.now": "Now: {unitCost} each",
   "history.row": "{date}: {price} at {store}, {unitCost} each",
   "history.show_all": "Show all prices",
-
   "favorites.title": "Favorites",
   "favorites.empty": "No favorites yet. Tap the heart on a product to save it here.",
   "favorites.add": "Save to favorites",
@@ -176,7 +166,6 @@
   "favorites.qty_label": "Packs to buy",
   "favorites.qty_hint": "Used when you plan a trip. Leave at 0 to skip.",
   "favorites.best_now": "Lowest now: {unitCost} each at {store}",
-
   "trip.title": "Trip",
   "trip.suggested": "Suggested trip: {store}",
   "trip.covers_total": "Covers {count} of {total} on your list. About {amount} for whole packs.",
@@ -195,13 +184,15 @@
   "trip.covers": "Covers {count} of {total} items",
   "trip.total": "Total {amount}",
   "trip.store_total": "{store}: {amount}",
-  "trip.line": "{qty} x {product}: {amount}",
+  "trip.line": "{qty} × {product}: {amount}",
+  "trip.line_extra": "{qty} × {product}: {amount} ({extra} extra)",
+  "trip.membership_named": "Membership needed: {name}",
+  "trip.not_covered_count": "{count} items on your list have no price at any store yet.",
   "trip.whole_packs": "Totals use whole packs only.",
   "trip.not_covered": "No store has these yet: {products}",
   "trip.excluded": "Needs a membership you don't hold: {store}",
   "trip.excluded_title": "Shown, not counted",
   "trip.shipping_note": "Shipping is included where it is known.",
-
   "settings.title": "Settings",
   "settings.machines": "Machines",
   "settings.machine_name": "Machine name",
@@ -226,7 +217,6 @@
   "settings.sample_label": "Sample data is on in this copy of the app.",
   "settings.account": "Account",
   "settings.signed_in_as": "Signed in as {email}",
-
   "alerts.title": "Alerts",
   "alerts.empty": "No price drops yet. We'll let you know when something you stock gets cheaper.",
   "alerts.permission_button": "Turn on price alerts",
@@ -247,7 +237,6 @@
   "push.drop.body_profit": "{price} at {store}, down {pct}%. {unitCost} each, about {profit} profit per item.",
   "push.lead.title": "Possible deal: {product} at {store}",
   "push.lead.body": "An agent found this. Check the price before you buy.",
-
   "warning.needs_pack_count": "Add the units per pack to see cost per unit.",
   "warning.sale_above_regular": "The sale price is higher than the regular price. Check both.",
   "warning.unconfirmed_lead": "Possible deal. Check the price, then confirm it.",
@@ -261,7 +250,6 @@
   "warning.cogs_over_half": "Cost is over half of the machine price.",
   "warning.free_shipping_needs_order": "Free shipping needs a qualifying order. Check the minimum.",
   "warning.group_title": "Check before you buy",
-
   "toast.saved": "Saved.",
   "toast.undo": "Undo",
   "toast.removed": "Removed.",
@@ -269,19 +257,17 @@
   "toast.drop": "Down {pct}%.",
   "offline.queued": "Saved here. We'll send it when you're online.",
   "offline.needs_connection": "Needs a connection",
-  "offline.banner":"You're offline. Showing prices from {time}.",
+  "offline.banner": "You're offline. Showing prices from {time}.",
   "offline.banner_none": "You're offline. No saved prices on this phone yet.",
   "offline.title": "You're offline",
   "offline.body": "Connect to the internet to see new prices. Saved deals show when they're available.",
   "offline.action_blocked": "You're offline. Connect and try again. Nothing was lost.",
   "offline.back_online": "You're back online.",
-
   "install.title": "Add to your Home Screen",
   "install.body": "Open it like an app, and get price alerts.",
   "install.ios": "Tap Share, then Add to Home Screen.",
   "install.android": "Tap Install, or open the menu and tap Add to Home screen.",
   "install.dismiss": "Not now",
-
   "error.save": "Couldn't save. Your entry is kept. Try again.",
   "error.generic": "Something went wrong. Try again.",
   "error.load": "Couldn't load this. Check your signal and try again.",
@@ -294,7 +280,6 @@
   "error.validation": "Check the highlighted fields.",
   "error.page_title": "Page not found",
   "error.page_body": "That page doesn't exist. Go back to Deals.",
-
   "auth.login.title": "Log in",
   "auth.login.email": "Email",
   "auth.login.password": "Password",
@@ -350,7 +335,6 @@
   "auth.mfa.stepup_title": "Enter your code",
   "auth.mfa.stepup_body": "Enter the 6-digit code from your authenticator app to keep going.",
   "auth.mfa.wrong_code": "That code didn't work. Codes change every 30 seconds. Try the new one.",
-
   "console.title": "Agents",
   "console.intro": "Chat with your team. Nothing changes until you approve it.",
   "console.empty": "No agents found. Reload, or ask the team to rebuild the list.",
@@ -421,5 +405,12 @@
   "console.usage.today": "Today",
   "console.usage.month": "This month",
   "console.usage.of": "{spent} of {limit}",
-  "console.usage.unavailable": "Spending isn't available right now."
+  "console.usage.unavailable": "Spending isn't available right now.",
+  "deals.empty_this": "No prices for this product yet. Add one you saw, or find deals.",
+  "toast.drop_saved": "Saved. That's a price drop.",
+  "history.chart_low": "Lowest: {unitCost} each",
+  "history.low_label": "Lowest",
+  "history.now_label": "Now",
+  "settings.membership_fee_label": "Membership fee per year",
+  "auth.check_email.body_generic": "Check your email for a link to finish. It can take a few minutes. Check spam too."
 }

@@ -113,7 +113,7 @@ function signupView() {
 }
 
 function checkEmailView() {
-  card(t('auth.check_email.title'), el('p', { text: t('auth.check_email.body') }), el('p', {}, link('#login', t('auth.signup.to_login'))));
+  card(t('auth.check_email.title'), el('p', { text: t('auth.check_email.body_generic') }), el('p', {}, link('#login', t('auth.signup.to_login'))));
 }
 
 function forgotView() {

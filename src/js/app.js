@@ -144,7 +144,7 @@ async function machineDeals(productId, machineId, list) {
 
 function renderDealGroups(body, deals, leads, productId) {
   if (!deals.length && !leads.length) {
-    body.append(el('div', { class: 'empty-state stack' }, el('h2', { class: 'empty-state__title', text: t('deals.empty_title') }), el('p', { text: productId ? t('deals.empty_product') : t('deals.empty') })));
+    body.append(el('div', { class: 'empty-state stack' }, el('h2', { class: 'empty-state__title', text: t('deals.empty_title') }), el('p', { text: productId ? t('deals.empty_this') : t('deals.empty') })));
     return;
   }
   if (productId && deals[0]?.product) body.append(el('p', { class: 'small', text: t('deals.count', { count: deals.length, product: deals[0].product.name }) }));
@@ -223,12 +223,12 @@ export function dealCard(d, { best = false, readOnly = false } = {}) {
   for (const m of metrics.querySelectorAll('.metric__value')) m.setAttribute('data-field', m.parentElement.classList.contains('metric--cpu') ? 'cpu' : m.parentElement.classList.contains('metric--profit') ? 'profit' : 'margin');
 
   if (d.membership?.required) {
-    card.append(el('p', { class: 'small', 'data-field': 'membership', text: `${d.membership.held ? t('deal.membership_held') : readOnly ? t('deal.membership_needed') : t('deal.membership_missing')}${d.membership.name && !d.membership.held ? ` (${d.membership.name})` : ''}${d.membership.annualFeeCents ? ` · ${t('deal.membership_fee')} ${money(d.membership.annualFeeCents)}` : ''}` }));
+    card.append(el('p', { class: 'small', 'data-field': 'membership', text: `${d.membership.held ? t('deal.membership_held') : readOnly ? t('deal.membership_needed') : t('deal.membership_missing')}${d.membership.name && !d.membership.held ? ` (${d.membership.name})` : ''}${d.membership.annualFeeCents ? ` · ${t('deal.membership_fee', { fee: money(d.membership.annualFeeCents) })}` : ''}` }));
   }
   card.append(el('p', { class: 'deal-card__checked small muted', 'data-field': 'checked', text: d.checkedAt ? t('deal.checked', { time: when(d.checkedAt) }) : t('deal.checked_never') }));
   if (isLead) card.append(el('p', { class: 'deal-card__notconfirmed small', text: t('deals.not_confirmed') }));
   const warn = (d.warnings ?? []).filter((w) => !(isLead && w.code === 'unconfirmed_lead'));
-  if (warn.length) card.append(el('ul', { class: 'small', 'aria-label': t('warning.group_title') }, warn.map((w) => el('li', { text: t(`warning.${w.code}`) === `warning.${w.code}` ? w.text : t(`warning.${w.code}`) }))));
+  if (warn.length) card.append(el('ul', { class: 'small', 'aria-label': t('warning.group_title') }, warn.map((w) => el('li', { text: warningText(w) }))));
 
   const actions = el('div', { class: 'deal-card__actions stack' });
   if (!readOnly && isLead && d.id) actions.append(el('button', { class: 'button button--primary button--block', type: 'button', onclick: () => confirmLead(d), text: t('action.confirm_lead') }));
@@ -255,7 +255,7 @@ async function search(q, results) {
     results.append(el('li', { class: 'list__row' }, el('a', { href: `#deals/${encodeURIComponent(p.id)}`, text: `${p.name}${p.size ? ` (${p.size})` : ''}` })));
   }
   if (!r.data.products.length) {
-    results.append(el('li', { class: 'list__row stack' }, el('span', { text: t('search.none') }),
+    results.append(el('li', { class: 'list__row stack' }, el('span', { text: t('search.none', { q }) }),
       el('button', { class: 'button button--secondary', type: 'button', onclick: () => productSheet(q), text: t('search.add_product') })));
   }
 }
@@ -346,7 +346,7 @@ async function priceSheet(productId) {
     const body = { productId: pid, store: v('p-store'), salePriceCents: sale, regularPriceCents: regular, unitsPerPack: pack, fulfillment, shippingCents, membershipRequired: form.querySelector('#p-member').checked, source: 'owner' };
     if (url) body.url = url;
     const r = await api('/api/prices', { method: 'POST', body });
-    if (r.ok) { close(); announce(r.data?.alert ? t('toast.drop') : t('price.saved')); route(); }
+    if (r.ok) { close(); announce(r.data?.alert ? t('toast.drop_saved') : t('price.saved')); route(); }
     else if (r.data?.field) showError(form, { salePriceCents: 'p-sale', regularPriceCents: 'p-regular', unitsPerPack: 'p-pack', shippingCents: 'p-ship', url: 'p-url', store: 'p-store' }[r.data.field] ?? 'p-sale', t('error.validation'));
     else announce(t('error.save'));
   });
@@ -403,11 +403,11 @@ async function favoritesView() {
     const name = f.product?.name ?? f.productId;
     list.append(el('li', { class: 'list__row stack card' },
       el('div', { class: 'row row--between' }, el('h2', { text: name }), f.product?.sample ? el('span', { class: 'badge badge--sample', text: t('deal.sample') }) : null),
-      f.best ? el('p', { class: 'small', text: `${t('favorites.best_now')}: ${unit(f.best.costPerUnitHc)} · ${f.best.store} · ${when(f.best.checkedAt)}` }) : null,
+      f.best ? el('p', { class: 'small', text: `${t('favorites.best_now', { unitCost: unit(f.best.costPerUnitHc), store: f.best.store })} · ${when(f.best.checkedAt)}` }) : null,
       el('div', { class: 'row' }, el('span', { class: 'small', text: t('favorites.qty_label') }),
         el('div', { class: 'stepper' },
-          el('button', { class: 'stepper__btn', type: 'button', 'aria-label': `${t('favorites.fewer')}: ${name}`, onclick: () => set(f.restockQty - 1), text: '−' }), qty,
-          el('button', { class: 'stepper__btn', type: 'button', 'aria-label': `${t('favorites.more')}: ${name}`, onclick: () => set(f.restockQty + 1), text: '+' }))),
+          el('button', { class: 'stepper__btn', type: 'button', 'aria-label': t('favorites.fewer', { product: name }), onclick: () => set(f.restockQty - 1), text: '−' }), qty,
+          el('button', { class: 'stepper__btn', type: 'button', 'aria-label': t('favorites.more', { product: name }), onclick: () => set(f.restockQty + 1), text: '+' }))),
       el('div', { class: 'field' }, el('label', { class: 'field__label', for: `al-${f.productId}`, text: t('alerts.target_label') }), alertInput),
       el('div', { class: 'row' },
         el('a', { class: 'button button--secondary', href: `#history/${encodeURIComponent(f.productId)}`, text: t('deals.history_link') }),
@@ -419,11 +419,11 @@ async function favoritesView() {
   }
 }
 
-function chart(points) {
+function chart(points, productName = '') {
   const ns = 'http://www.w3.org/2000/svg';
   const pts = points.filter((p) => typeof p.costPerUnitHc === 'number');
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('class', 'chart'); svg.setAttribute('viewBox', '0 0 320 140'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t('history.chart_label'));
+  svg.setAttribute('class', 'chart'); svg.setAttribute('viewBox', '0 0 320 140'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t('history.chart_label', { product: productName }));
   if (pts.length < 2) return svg;
   const ys = pts.map((p) => p.costPerUnitHc);
   const lo = Math.min(...ys); const hi = Math.max(...ys);
@@ -440,7 +440,7 @@ function chart(points) {
   });
   const txt = document.createElementNS(ns, 'text');
   txt.setAttribute('class', 'chart__text'); txt.setAttribute('x', '20'); txt.setAttribute('y', '136');
-  txt.textContent = `${t('history.low')} ${unit(lo)}`;
+  txt.textContent = t('history.chart_low', { unitCost: unit(lo) });
   svg.append(txt);
   return svg;
 }
@@ -454,8 +454,8 @@ async function historyView(productId) {
   m.querySelector('h1').textContent = `${t('history.title')}: ${d.productName}`;
   if (!d.points.length) { m.append(el('p', { class: 'empty-state', text: t('history.empty') })); return; }
   m.append(el('div', { class: 'chart-facts row' },
-    metric(t('history.low'), `${unit(d.lowestCostPerUnitHc)}${d.lowestStore ? ` · ${d.lowestStore}` : ''}`),
-    metric(t('history.now'), unit(d.latestCostPerUnitHc))), chart(d.points));
+    metric(t('history.low_label'), `${unit(d.lowestCostPerUnitHc)}${d.lowestStore ? ` · ${d.lowestStore}` : ''}`),
+    metric(t('history.now_label'), unit(d.latestCostPerUnitHc))), chart(d.points, d.productName));
   const tbody = el('tbody');
   for (const p of [...d.points].reverse()) {
     tbody.append(el('tr', {}, el('td', { text: new Date(p.checkedAt).toLocaleDateString('en-US') }), el('td', { text: p.store }),
@@ -492,13 +492,22 @@ async function tripView() {
   plan(out);
 }
 
+/** A warning's words: the app's wording when it needs no numbers, else the server's text (numbers filled in). */
+function warningText(w) {
+  const key = `warning.${w.code}`;
+  const s = t(key);
+  return s === key || /\{\w+\}/.test(s) ? w.text : s;
+}
+
 function stopCard(s, title) {
-  return el('section', { class: 'trip-stop card stack', 'aria-label': `${title}: ${s.store}` },
-    el('h3', { text: `${title}: ${s.store}` }),
+  const total = t('trip.total', { amount: money(s.totalCents) });
+  const ship = s.shippingUnknown ? t('deal.shipping_unknown') : s.shippingCents ? t('deal.shipping_amount', { amount: money(s.shippingCents) }) : '';
+  return el('section', { class: 'trip-stop card stack', 'aria-label': title },
+    el('h3', { text: title }),
     el('p', { class: 'small', text: t('trip.covers', { count: s.covered, total: s.listSize }) }),
-    el('ul', { class: 'small' }, s.lines.map((l) => el('li', { text: `${l.productName ?? l.productId}: ${t('trip.whole_packs')} ${l.packs} × ${money(l.packPriceCents)} = ${money(l.lineCents)}${l.leftoverUnits ? ` (+${l.leftoverUnits})` : ''}` }))),
-    el('p', { class: 'num', 'data-field': 'trip-total', text: `${t('trip.total')}: ${money(s.totalCents)}${s.shippingUnknown ? ` · ${t('deal.shipping_unknown')}` : s.shippingCents ? ` · ${t('deal.shipping_amount', { amount: money(s.shippingCents) })}` : ''}` }),
-    s.membership?.required ? el('p', { class: 'small', text: `${t('deal.membership_needed')}: ${s.membership.name ?? ''}` }) : null);
+    el('ul', { class: 'small' }, s.lines.map((l) => el('li', { 'data-field': 'trip-line', text: t(l.leftoverUnits ? 'trip.line_extra' : 'trip.line', { qty: l.packs, product: l.productName ?? l.productId, amount: money(l.lineCents), extra: l.leftoverUnits }) }))),
+    el('p', { class: 'num', 'data-field': 'trip-total', text: ship ? `${total} · ${ship}` : total }),
+    s.membership?.required ? el('p', { class: 'small', text: s.membership.name ? t('trip.membership_named', { name: s.membership.name }) : t('deal.membership_needed') }) : null);
 }
 
 async function plan(out) {
@@ -509,11 +518,11 @@ async function plan(out) {
   const { trip } = r.data;
   if (!trip.listSize) { out.append(el('div', { class: 'empty-state stack' }, el('p', { text: t('trip.empty') }), el('a', { class: 'button button--secondary', href: '#favorites', text: t('trip.go_favorites') }))); return; }
   if (!trip.best) { out.append(el('p', { text: t('trip.add_prices_first') })); return; }
-  out.append(el('h2', { text: t('trip.result_title') }), stopCard(trip.best, t('trip.suggested')));
+  out.append(el('h2', { text: t('trip.result_title') }), stopCard(trip.best, t('trip.suggested', { store: trip.best.store })), el('p', { class: 'small muted', text: t('trip.whole_packs') }));
   const others = trip.stops.filter((s) => s !== trip.best && s.store !== trip.best.store);
   if (others.length) out.append(el('h2', { text: t('trip.other_options') }), ...others.map((s) => stopCard(s, s.store)));
-  if (trip.excluded.length) out.append(el('h2', { text: t('trip.excluded_title') }), ...trip.excluded.map((s) => stopCard(s, t('trip.excluded'))));
-  if (trip.uncoveredProductIds.length) out.append(el('p', { class: 'small', text: `${t('trip.not_covered')}: ${trip.uncoveredProductIds.length}` }));
+  if (trip.excluded.length) out.append(el('h2', { text: t('trip.excluded_title') }), ...trip.excluded.map((s) => stopCard(s, t('trip.excluded', { store: s.store }))));
+  if (trip.uncoveredProductIds.length) out.append(el('p', { class: 'small', text: t('trip.not_covered_count', { count: trip.uncoveredProductIds.length }) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -552,7 +561,7 @@ async function settingsView() {
     fee.addEventListener('change', () => { const c = parseCents(fee.value); st.membershipAnnualFeeCents = Number.isNaN(c) ? st.membershipAnnualFeeCents : c; });
     mem.append(el('div', { class: 'stack' },
       el('label', { class: 'row', for: `mem-${i}` }, cb, el('span', { text: `${st.label} (${st.membershipName})` })),
-      el('div', { class: 'field' }, el('label', { class: 'field__label small', for: `fee-${i}`, text: t('deal.membership_fee') }), fee)));
+      el('div', { class: 'field' }, el('label', { class: 'field__label small', for: `fee-${i}`, text: t('settings.membership_fee_label') }), fee)));
   });
 
   // Machines.

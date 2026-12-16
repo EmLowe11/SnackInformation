@@ -63,7 +63,7 @@ async function dealsView() {
       const r = await get(`/api/public/products?q=${encodeURIComponent(q)}`);
       if (!r.ok) return results.append(el('li', {}, errorBox(r)));
       for (const p of r.data.products.slice(0, 20)) results.append(el('li', { class: 'list__row' }, el('a', { href: `#product/${encodeURIComponent(p.id)}`, text: `${p.name}${p.size ? ` (${p.size})` : ''}` })));
-      if (!r.data.products.length) results.append(el('li', { class: 'list__row', text: t('search.none') }));
+      if (!r.data.products.length) results.append(el('li', { class: 'list__row', text: t('search.none', { q }) }));
     }, 250);
   });
   const list = el('div', { class: 'stack' }, el('p', { class: 'muted', text: t('loading.deals') }));
@@ -86,7 +86,7 @@ async function productView(id) {
   m.append(el('p', { class: 'small muted', text: [p.brand, p.size].filter(Boolean).join(' · ') }));
   if (r.data.deals.length) {
     m.append(el('p', { class: 'small', text: t('public.lowest', { unitCost: unit(r.data.deals[0].costPerUnitHc), store: r.data.deals[0].store }) }), cards(r.data.deals));
-  } else m.append(el('p', { class: 'empty-state', text: t('deals.empty_product') }));
+  } else m.append(el('p', { class: 'empty-state', text: t('deals.empty_this') }));
 }
 
 function route() {

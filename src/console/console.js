@@ -97,7 +97,7 @@ async function listView() {
         el('dt', { text: t('console.agent.model') }), el('dd', { 'data-field': 'model', text: `${a.model}${a.effort ? ` · ${a.effort}` : ''}` }),
         el('dt', { text: t('console.agent.personality') }), el('dd', { 'data-field': 'personality', text: a.personality }),
         el('dt', { text: t('console.agent.knowledge') }), el('dd', { 'data-field': 'knowledge', text: `${a.knowledge ?? '—'} (${a.knowledgeFiles} files)` })),
-      el('a', { class: 'button button--primary', href: `#chat/${encodeURIComponent(a.name)}`, 'aria-label': `${t('console.agent.open')}: ${a.displayName}`, text: t('console.agent.open') }))));
+      el('a', { class: 'button button--primary', href: `#chat/${encodeURIComponent(a.name)}`, text: t('console.agent.open', { name: a.displayName }) }))));
   }
   m.append(ul);
 }
@@ -111,10 +111,10 @@ function statusText(s) {
 // ---------------------------------------------------------------------------
 const convo = {};
 async function chatView(name) {
-  const log = el('ol', { class: 'chat stack', 'aria-live': 'polite', 'aria-label': t('console.chat.label') });
-  const input = el('textarea', { class: 'textarea', id: 'msg', rows: '3', maxlength: '8000', placeholder: t('console.chat.placeholder') });
+  const log = el('ol', { class: 'chat stack', 'aria-live': 'polite', 'aria-label': t('console.chat.label', { name }) });
+  const input = el('textarea', { class: 'textarea', id: 'msg', rows: '3', maxlength: '8000', placeholder: t('console.chat.placeholder', { name }) });
   const send = el('button', { class: 'button button--primary', type: 'submit', text: t('console.chat.send') });
-  const form = el('form', { class: 'chat-composer stack' }, el('label', { class: 'sr-only', for: 'msg', text: t('console.chat.label') }), input,
+  const form = el('form', { class: 'chat-composer stack' }, el('label', { class: 'sr-only', for: 'msg', text: t('console.chat.label', { name }) }), input,
     el('div', { class: 'row row--between' },
       el('button', { class: 'button button--plain', type: 'button', text: t('console.chat.new'), onclick: () => { delete convo[name]; chatView(name); } }), send));
   page(t('console.chat.title', { name }), el('p', {}, el('a', { href: '#', text: t('header.back') })), el('p', { class: 'small muted', text: t('console.chat.text_only') }), log, form);
@@ -133,7 +133,7 @@ async function stream(name, body, log, send) {
   send.disabled = true;
   const reply = el('span', { class: 'chat-msg__text' });
   const item = el('li', { class: 'chat-msg', 'aria-busy': 'true' }, el('span', { class: 'chat-msg__who', text: `${name}: ` }), reply);
-  const status = el('p', { class: 'small muted', role: 'status', text: t('console.chat.working') });
+  const status = el('p', { class: 'small muted', role: 'status', text: t('console.chat.working', { name }) });
   log.append(item, status);
   let res;
   try {
@@ -169,7 +169,7 @@ async function stream(name, body, log, send) {
       try { data = raw ? JSON.parse(raw) : {}; } catch { continue; }
       if (ev === 'meta') convo[name] = data.conversationId;
       else if (ev === 'text') reply.textContent += data.text;
-      else if (ev === 'status') status.textContent = t('console.chat.working');
+      else if (ev === 'status') status.textContent = t('console.chat.working', { name });
       else if (ev === 'proposal') {
         log.append(el('li', { class: 'chat-msg' }, el('a', { class: 'button button--secondary', href: `#proposal/${encodeURIComponent(data.id)}`, text: t('console.proposal_card', { title: data.title, count: Array.isArray(data.files) ? data.files.length : data.files }) })));
       } else if (ev === 'error') status.textContent = data.code === 'budget_exceeded' ? t('console.chat.budget_day') : t('console.chat.error');
@@ -217,7 +217,7 @@ async function proposalView(id) {
   if (!r.ok) { m.append(errBox(r.status === 404 ? t('error.not_found') : t('error.load'))); return; }
   const p = r.data.proposal;
   m.append(el('h2', { text: p.title }),
-    el('p', { class: 'small', text: `${t('console.proposal.from')} ${p.agent} · ${statusText(p.status)}` }),
+    el('p', { class: 'small', text: `${t('console.proposal.from', { name: p.agent })} · ${statusText(p.status)}` }),
     p.summary ? el('p', { text: p.summary }) : null,
     el('p', { class: 'small muted', text: t('console.base', { sha: (p.baseSha ?? '').slice(0, 12) }) }));
   const diff = el('div', { class: 'diff stack', 'aria-label': t('console.diff.title') });
