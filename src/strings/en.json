@@ -73,6 +73,8 @@
   "deal.membership_fee": "Membership {fee} a year. Not in cost per unit.",
   "deal.checked": "Checked {time}",
   "deal.checked_never": "Never checked",
+  "public.confirmed": "Checked price",
+  "public.lowest": "Lowest now: {unitCost} each at {store}",
   "public.banner": "Public preview. You can look at deals, but nothing can be changed here.",
   "public.product_link": "See this product",
   "public.product_title": "Product",

@@ -10,8 +10,8 @@ import type { Config, Context } from "@netlify/functions";
 import { publicRoute } from "./_lib/auth.ts";
 import { openStore } from "./_lib/blobs.ts";
 import { dataHeaders, json, problem } from "./_lib/http.ts";
-import { getProduct, isId, listProducts, readLatest, type BlobStoreLike } from "./_lib/catalog.ts";
-import { publicBrowseEnabled, publicDeal, publicProduct, rankPublic, type PublicDeal } from "./_lib/browse.ts";
+import { isId, listProducts, readLatest, type BlobStoreLike } from "./_lib/catalog.ts";
+import { publicBrowseEnabled, publicDeal, publicProduct, rankPublic, type PublicDeal, type PublicProduct } from "./_lib/browse.ts";
 
 const ok = (data: unknown) => json(data, { headers: dataHeaders() });
 
@@ -25,9 +25,19 @@ function stores(context: Context): { products: BlobStoreLike; prices: BlobStoreL
   }
 }
 
-async function deals(prices: BlobStoreLike, productId?: string): Promise<PublicDeal[]> {
-  const rows = await readLatest(prices, productId);
-  return rankPublic(rows.map(publicDeal).filter((d): d is PublicDeal => d !== null));
+// Short in-memory cache per function instance (Vera should-fix 4): public lists are read at most
+// once a minute per instance, so anonymous traffic can't drive a full Blobs scan on every call.
+const TTL_MS = 60_000;
+let cache: { at: number; deals: PublicDeal[]; products: Map<string, PublicProduct> } | null = null;
+
+async function snapshot(s: { products: BlobStoreLike; prices: BlobStoreLike }) {
+  if (cache && Date.now() - cache.at < TTL_MS) return cache;
+  const [rows, products] = await Promise.all([readLatest(s.prices), listProducts(s.products, null, 1000)]);
+  const byId = new Map(products.map((p) => [p.id, publicProduct(p)]));
+  // A price whose product was removed is not shown.
+  const deals = rankPublic(rows.map(publicDeal).filter((d): d is PublicDeal => d !== null && byId.has(d.productId)));
+  cache = { at: Date.now(), deals, products: byId };
+  return cache;
 }
 
 export default publicRoute(async (req: Request, context: Context) => {
@@ -44,25 +54,28 @@ export default publicRoute(async (req: Request, context: Context) => {
   if (path === "/api/public/deals") {
     const productId = qs.get("productId");
     if (productId !== null && !isId(productId)) return problem(400, "invalid_field", { field: "productId" });
-    const [list, products] = await Promise.all([deals(s.prices, productId ?? undefined), listProducts(s.products, null, 1000)]);
-    const byId = new Map(products.map((p) => [p.id, publicProduct(p)]));
-    // A price whose product was removed is not shown.
-    return ok({ deals: list.filter((d) => byId.has(d.productId)).map((d) => ({ ...d, product: byId.get(d.productId) })), generatedAt: new Date().toISOString() });
+    const snap = await snapshot(s);
+    const list = productId ? snap.deals.filter((d) => d.productId === productId) : snap.deals;
+    return ok({ deals: list.map((d) => ({ ...d, product: snap.products.get(d.productId) })), generatedAt: new Date(snap.at).toISOString() });
   }
 
   if (path === "/api/public/products") {
     const q = qs.get("q");
     if (q !== null && q.length > 100) return problem(400, "invalid_field", { field: "q" });
-    return ok({ products: (await listProducts(s.products, q, 50)).map(publicProduct) });
+    const needle = (q ?? "").trim().toLowerCase();
+    const all = [...(await snapshot(s)).products.values()];
+    return ok({ products: all.filter((p) => !needle || `${p.name}\n${p.brand}`.toLowerCase().includes(needle)).slice(0, 50) });
   }
 
   const m = /^\/api\/public\/products\/([^/]+)$/.exec(path);
   if (m) {
-    const id = decodeURIComponent(m[1]!);
+    let id: string;
+    try { id = decodeURIComponent(m[1]!); } catch { return problem(404, "not_found"); }
     if (!isId(id)) return problem(404, "not_found");
-    const p = await getProduct(s.products, id);
+    const snap = await snapshot(s);
+    const p = snap.products.get(id);
     if (!p) return problem(404, "not_found");
-    return ok({ product: publicProduct(p), deals: (await deals(s.prices, id)).map((d) => ({ ...d, product: publicProduct(p) })) });
+    return ok({ product: p, deals: snap.deals.filter((d) => d.productId === id).map((d) => ({ ...d, product: p })) });
   }
   return problem(404, "not_found");
 });
@@ -70,5 +83,5 @@ export default publicRoute(async (req: Request, context: Context) => {
 export const config: Config = {
   path: ["/api/public/status", "/api/public/deals", "/api/public/products", "/api/public/products/:id"],
   method: ["GET"],
-  rateLimit: { windowSize: 60, windowLimit: 60, aggregateBy: ["ip", "domain"], action: "rate_limit" },
+  rateLimit: { windowSize: 60, windowLimit: 30, aggregateBy: ["ip", "domain"], action: "rate_limit" },
 };

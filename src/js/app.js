@@ -30,8 +30,9 @@ async function boot() {
   const me = await api('/api/me', {}, { redirect: false });
   if (!me.ok) {
     if (me.status === 0 || me.offline) return offlineBoot();
-    if (me.status === 401 && (await publicBrowse())) return publicBoot();
-    return goLogin();
+    if (me.status === 401) return (await publicBrowse()) ? publicBoot() : goLogin();
+    if (me.status === 403 && me.data?.error === 'step_up_required') return goLogin('#mfa');
+    return; // as before: other errors stay on the page
   }
   state.me = me.data;
   if (state.me.role !== 'super_admin') return (await publicBrowse()) ? publicBoot({ signedIn: true }) : noAccess();
@@ -186,7 +187,7 @@ export function dealCard(d, { best = false, readOnly = false } = {}) {
   if (best) card.classList.add('deal-card--best');
   const badges = el('div', { class: 'row' },
     best ? el('span', { class: 'badge badge--best', 'data-field': 'best', text: t('deal.best_today') }) : null,
-    isLead ? el('span', { class: 'badge badge--possible', text: t('lead.badge') }) : el('span', { class: 'badge badge--confirmed', text: t('deal.confirmed') }),
+    isLead ? el('span', { class: 'badge badge--possible', text: t('lead.badge') }) : el('span', { class: 'badge badge--confirmed', text: readOnly ? t('public.confirmed') : t('deal.confirmed') }),
     d.sample ? el('span', { class: 'badge badge--sample', text: t('deal.sample') }) : null,
     d.membership?.required ? el('span', { class: 'badge badge--member', text: d.membership.held ? t('deal.membership_held') : t('deal.membership_needed') }) : null,
     ['loss', 'red', 'below_target'].includes(d.profit?.band) ? el('span', { class: 'badge badge--lowmargin', text: t('deals.low_margin') }) : null);
@@ -222,7 +223,7 @@ export function dealCard(d, { best = false, readOnly = false } = {}) {
   for (const m of metrics.querySelectorAll('.metric__value')) m.setAttribute('data-field', m.parentElement.classList.contains('metric--cpu') ? 'cpu' : m.parentElement.classList.contains('metric--profit') ? 'profit' : 'margin');
 
   if (d.membership?.required) {
-    card.append(el('p', { class: 'small', 'data-field': 'membership', text: `${d.membership.held ? t('deal.membership_held') : t('deal.membership_missing')}${d.membership.name && !d.membership.held ? ` (${d.membership.name})` : ''}${d.membership.annualFeeCents ? ` · ${t('deal.membership_fee')} ${money(d.membership.annualFeeCents)}` : ''}` }));
+    card.append(el('p', { class: 'small', 'data-field': 'membership', text: `${d.membership.held ? t('deal.membership_held') : readOnly ? t('deal.membership_needed') : t('deal.membership_missing')}${d.membership.name && !d.membership.held ? ` (${d.membership.name})` : ''}${d.membership.annualFeeCents ? ` · ${t('deal.membership_fee')} ${money(d.membership.annualFeeCents)}` : ''}` }));
   }
   card.append(el('p', { class: 'deal-card__checked small muted', 'data-field': 'checked', text: d.checkedAt ? t('deal.checked', { time: when(d.checkedAt) }) : t('deal.checked_never') }));
   if (isLead) card.append(el('p', { class: 'deal-card__notconfirmed small', text: t('deals.not_confirmed') }));
@@ -230,7 +231,7 @@ export function dealCard(d, { best = false, readOnly = false } = {}) {
   if (warn.length) card.append(el('ul', { class: 'small', 'aria-label': t('warning.group_title') }, warn.map((w) => el('li', { text: t(`warning.${w.code}`) === `warning.${w.code}` ? w.text : t(`warning.${w.code}`) }))));
 
   const actions = el('div', { class: 'deal-card__actions stack' });
-  if (isLead && d.id) actions.append(el('button', { class: 'button button--primary button--block', type: 'button', onclick: () => confirmLead(d), text: t('action.confirm_lead') }));
+  if (!readOnly && isLead && d.id) actions.append(el('button', { class: 'button button--primary button--block', type: 'button', onclick: () => confirmLead(d), text: t('action.confirm_lead') }));
   const href = safeHref(d.url);
   if (href) actions.append(el('a', { class: 'button button--buy', href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${t('action.open_store')}: ${d.store} (${t('resources.opens_new_tab')})`, text: t('action.open_store') }));
   if (readOnly && d.productId) {

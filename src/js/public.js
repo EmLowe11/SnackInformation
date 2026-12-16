@@ -85,18 +85,24 @@ async function productView(id) {
   m.querySelector('h1').textContent = p.name;
   m.append(el('p', { class: 'small muted', text: [p.brand, p.size].filter(Boolean).join(' · ') }));
   if (r.data.deals.length) {
-    m.append(el('p', { class: 'small', text: `${t('history.low')}: ${unit(r.data.deals[0].costPerUnitHc)}` }), cards(r.data.deals));
+    m.append(el('p', { class: 'small', text: t('public.lowest', { unitCost: unit(r.data.deals[0].costPerUnitHc), store: r.data.deals[0].store }) }), cards(r.data.deals));
   } else m.append(el('p', { class: 'empty-state', text: t('deals.empty_product') }));
 }
 
 function route() {
   const [name, arg] = location.hash.replace(/^#/, '').split('/');
-  if (name === 'product' && arg) return productView(decodeURIComponent(arg));
+  if (name === 'product' && arg) {
+    let id = null;
+    try { id = decodeURIComponent(arg); } catch { id = null; }
+    if (id) return productView(id);
+  }
   if (location.hash && name !== 'deals') history.replaceState(null, '', '/#deals'); // owner-only screens are not here
   return dealsView();
 }
 
 export function publicBoot({ signedIn = false } = {}) {
+  // Clear any owner data this phone saved for offline use (Vera must-fix 1).
+  navigator.serviceWorker?.controller?.postMessage({ type: 'clear-data' });
   document.getElementById('app')?.classList.add('app--no-tabs');
   const tabs = document.getElementById('tabs');
   if (tabs) { clear(tabs); tabs.hidden = true; }
